@@ -53,7 +53,6 @@ jobs:
               awk -v key="$fingerprint" '$2 == "VALIDSIG" && $NF == key {valid=1} END {exit !valid}'
           done
           tools/plan-abi-rebuild "$directory" >"$directory/plan.json"
-          jq -c '.arch' "$directory/plan.json" >"$directory/arch.json"
           jq -c '[(.native_apps[] | {package: ., family: "native-apps"}),
                   (.host_services[] | {package: ., family: "host-services"})]' "$directory/plan.json" >"$directory/matrix.json"
           {
@@ -112,7 +111,7 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" | jq -e '.commit.verification.verified'
           tools/build-abi-package "$PACKAGE" "$FAMILY" "$((GITHUB_RUN_NUMBER + 1000))" \
-            "$RUNNER_TEMP/abi-plan/arch.json" "$ARCH_MIRROR" "$RUNNER_TEMP/abi-package"
+            "$RUNNER_TEMP/abi-plan/plan.json" "$ARCH_MIRROR" "$RUNNER_TEMP/abi-package"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: abi-package-${{ matrix.package }}
