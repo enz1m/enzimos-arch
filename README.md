@@ -206,8 +206,9 @@ repositories with `--before` when checking the lower-priority enzimOS repo.
 Build the installed stage and its compositor, scene plugin and Xwayland
 companion in a clean Arch environment. From that environment, run
 `tools/build-managed-desktop STAGE OUTPUT --release N` and repeat
-`--target-db DATABASE` in effective pacman repository order. Pass each
-separately packaged native stage owner with `--exclude-package ARCHIVE`.
+`--target-db DATABASE` in effective pacman repository order. The `enzimos-greetd`
+and Plymouth packages own their standard configuration paths. Pass other
+separately packaged native stage owners with `--exclude-package ARCHIVE`.
 The build receipt records the archive, hash and ELF dependency plan. Add that
 receipt to `build-os-repo --reports` and include the installer supporting
 `desktop_package` in the same release. The managed runtime conflicts with the

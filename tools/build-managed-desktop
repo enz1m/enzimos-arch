@@ -18,6 +18,7 @@ NAME = 'enzimos-desktop-runtime'
 DESKTOP_DEFAULTS = 'usr/share/enzimos/desktop-defaults'
 XDG_OVERRIDES = 'usr/share/enzimos/desktop-overrides'
 SYSTEM_DEFAULTS = {'etc/UPower/UPower.conf', 'etc/xdg/autostart/org.fcitx.Fcitx5.desktop'}
+SEPARATELY_OWNED = {'etc/greetd/config.toml', 'etc/plymouth/plymouthd.conf'}
 APP_OVERRIDES = {
     'usr/share/applications/fcitx5-configtool.desktop',
     'usr/share/applications/lstopo.desktop',
@@ -86,7 +87,7 @@ def build(args):
             name = source.relative_to(stage).as_posix()
             if source.is_dir() and not source.is_symlink():
                 continue
-            if name == 'etc/plymouth/plymouthd.conf' or source.name.split('.so', 1)[0] in ABSEIL_TEST_LIBRARIES:
+            if name in SEPARATELY_OWNED or source.name.split('.so', 1)[0] in ABSEIL_TEST_LIBRARIES:
                 omitted.add(name)
                 continue
             if name in SYSTEM_DEFAULTS:
