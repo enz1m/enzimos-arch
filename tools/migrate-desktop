@@ -112,15 +112,24 @@ def main(args):
         return 1 if blocked else 0
     if os.geteuid() != 0:
         raise ValueError('applying the migration requires root in the offline generation')
-    signature = package.with_name(package.name + '.sig')
-    if not signature.is_file() or signature.is_symlink():
-        raise ValueError('the desktop package requires its detached archive signature')
+    dependencies = [path.resolve(strict=True) for path in args.dependency]
+    for archive in [package, *dependencies]:
+        signature = archive.with_name(archive.name + '.sig')
+        if not signature.is_file() or signature.is_symlink():
+            raise ValueError(f'detached archive signature required for {archive.name}')
+    protected = {str(path) for path in overwrite + obsolete}
+    for archive in dependencies:
+        members = subprocess.check_output(['bsdtar', '-tf', archive], text=True).splitlines()
+        if protected.intersection(member.removeprefix('./') for member in members):
+            raise ValueError(f'{archive.name} overlaps paths reserved for desktop adoption')
+        if subprocess.check_output(['pacman', '-Qp', '--', archive], text=True).split()[0] == NAME:
+            raise ValueError('desktop runtime may only be supplied as the primary archive')
     if NAME in owners.values():
         version = subprocess.check_output(['pacman', '-Q', NAME], text=True).split()[1]
         if int(subprocess.check_output(['vercmp', observed[1], version], text=True)) < 0:
             raise ValueError('refusing to downgrade the installed desktop')
     flags = [flag for path in overwrite for flag in ('--overwrite', str(path))]
-    subprocess.run(['pacman', '-U', '--needed', *flags, '--', package], check=True)
+    subprocess.run(['pacman', '-U', '--needed', *flags, '--', package, *dependencies], check=True)
     for path in obsolete:
         installed = Path('/') / path
         if observe(installed) != legacy[path]:
@@ -137,6 +146,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('legacy', type=Path, help='desktop-preview.tar.zst extracted from the original ISO')
     parser.add_argument('package', type=Path, help='signed desktop runtime package')
+    parser.add_argument('--dependency', type=Path, action='append', default=[],
+                        help='signed dependency archive to install in the same transaction')
     parser.add_argument('--apply', action='store_true',
                         help='apply in an isolated, quiescent generation with rollback')
     try:

@@ -231,10 +231,14 @@ compares every candidate conflict to the corresponding original bytes, mode or
 symlink target. Review its overwrite and retirement lists. It lists changed
 obsolete files for retention and blocks any changed file that the new package
 must own. Review those conflicts and back up and relocate them explicitly
-before retrying. Existing pacman owners and edited configuration remain in
-place. Run the same command with `--apply` to install using the normal pacman
-trust policy and exact per-path overwrites. The apply step checks that every
-incoming path has the new owner. Keep the fallback generation selectable and
+before retrying. For a file listed in the new package's backup metadata,
+restore the reviewed saved bytes and mode after adoption. ISO #6's installer
+edits `/etc/pam.d/enzui-lock`, so preserve that configuration. If the
+generation lacks a desktop dependency, provide its original signed archive
+with repeatable `--dependency ARCHIVE` arguments. ISO #6 lacks Hyprpicker.
+Run with `--apply` to install using the normal pacman trust policy and exact
+per-path overwrites. The apply step checks that every incoming path has the
+new owner. Keep the fallback generation selectable and
 confirm the new one only after verifying desktop login, compositor and portal
 operation.
 
