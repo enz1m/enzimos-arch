@@ -137,7 +137,7 @@ this repository.
 
 ```sh
 tools/build-os-repo --reports /path/to/build-report.json ... \
-    --desktop-stage /path/to/desktop --runtime-layout /path/to/runtime-layout \
+    --runtime-layout /path/to/runtime-layout \
     --release N --signer /path/to/gnupg --output /tmp/enzimos-os
 python3 ../enzimos-arch-release/tools/repo_release.py bundle --signer /path/to/gnupg \
     --key 66CEB56F3018F39D2491A3B24C558611AFC55399 --parent ACTIVE_RELEASE \
@@ -200,3 +200,61 @@ the coverage check on all selected archives before signing. A fallback exact own
 NEEDED, ELF class, dependency and result. Check package-level availability
 with `tools/check-sonames --exact-packages --json`. Pass higher-priority
 repositories with `--before` when checking the lower-priority enzimOS repo.
+
+### Managed desktop packages
+
+Build the installed stage and its compositor, scene plugin and Xwayland
+companion in a clean Arch environment. From that environment, run
+`tools/build-managed-desktop STAGE OUTPUT --release N` and repeat
+`--target-db DATABASE` in effective pacman repository order. Pass each
+separately packaged native stage owner with `--exclude-package ARCHIVE`.
+The build receipt records the archive, hash and ELF dependency plan. Add that
+receipt to `build-os-repo --reports` and include the installer supporting
+`desktop_package` in the same release. The managed runtime conflicts with the
+Arch add-on `enzui-desktop` because both packages supply the same session.
+
+### Adopt the desktop from ISO #5 or #6
+
+Verify the published ISO checksum and extract
+`/enzimos/desktop-preview.tar.zst` with xorriso. Obtain the new desktop
+package and its detached signature from the verified candidate repository.
+Create a fallback generation and mount the new generation in the same
+isolated root and boot staging used for system updates. Stop desktop and
+package activity in that generation. Run the preflight inside it:
+
+```sh
+tools/migrate-desktop desktop-preview.tar.zst enzimos-desktop-runtime-VERSION-x86_64.pkg.tar.zst
+```
+
+The tool hashes the original archive against the known ISO payloads, then
+compares every candidate conflict to the corresponding original bytes, mode or
+symlink target. Review its overwrite and retirement lists. It lists changed
+obsolete files for retention and blocks any changed file that the new package
+must own. Review those conflicts and back up and relocate them explicitly
+before retrying. Existing pacman owners and edited configuration remain in
+place. Run the same command with `--apply` to install using the normal pacman
+trust policy and exact per-path overwrites. The apply step checks that every
+incoming path has the new owner. Keep the fallback generation selectable and
+confirm the new one only after verifying desktop login, compositor and portal
+operation.
+
+### Arch ABI rebuild workflow
+
+The scheduled workflow is disabled unless the repository variable
+`ENZIMOS_ABI_REBUILDS` equals `enabled`. Configure the
+`abi-rebuild-dispatch` environment for the protected default branch before
+enabling it. The watch records the archive digests and affected packages in
+both repository stacks. The build job checks the tuple again, builds routed
+apps and services from verified sources, and attests unsigned artifacts.
+`release_workstation` entries in the plan need the corresponding native runtime,
+desktop or fork builders. Keep the entire dependency set on the release
+workstation for review and qualification before publication.
+
+Reserve pkgrel values 1001–9999 for this workflow. The run number allocates
+within that range. Compare candidate versions with both active repositories
+before approval. The existing offline archive authority signs the first
+releases after reviewing attestations, signatures, package lists and VM
+receipts. `tools/prepare-rebuild-signer` performs the optional offline subkey
+ceremony after separate approval. Import only the rotating signing subkey into
+the protected signing environment, and distribute and verify the updated
+archive keyring before enabling that environment.

@@ -112,6 +112,9 @@ def main(args):
         return 1 if blocked else 0
     if os.geteuid() != 0:
         raise ValueError('applying the migration requires root in the offline generation')
+    signature = package.with_name(package.name + '.sig')
+    if not signature.is_file() or signature.is_symlink():
+        raise ValueError('the desktop package requires its detached archive signature')
     if NAME in owners.values():
         version = subprocess.check_output(['pacman', '-Q', NAME], text=True).split()[1]
         if int(subprocess.check_output(['vercmp', observed[1], version], text=True)) < 0:
