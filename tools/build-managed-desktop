@@ -3,6 +3,7 @@
 """Build the enzimOS system desktop package from the reviewed installed stage."""
 
 import argparse
+from hashlib import file_digest
 import json
 import os
 from pathlib import Path
@@ -45,9 +46,29 @@ def owned_paths(archives):
     return paths
 
 
-def build(args):
-    from hashlib import file_digest
+def update_receipts(root, omitted, relocated, session):
+    for name in ('usr/share/enzui/os-integration.json', 'usr/share/enzimos/recovery-compositor.json'):
+        path = root / name
+        if path.is_symlink() or not path.resolve().is_relative_to(root):
+            raise ValueError(f'expected a regular desktop receipt: {name}')
+        if not path.is_file():
+            continue
+        receipt = json.loads(path.read_text())
+        entries = [receipt]
+        if 'recovery_compositor' in receipt:
+            entries.append(receipt['recovery_compositor'])
+        for entry in entries:
+            for key in ('files', 'adapter_hashes', 'compatibility_libraries', 'desktop_os_integration'):
+                if key in entry:
+                    entry[key] = {relocated.get(rel, rel): checksum
+                                  for rel, checksum in entry[key].items() if rel not in omitted}
+        if 'adapter_hashes' in receipt:
+            with session.open('rb') as stream:
+                receipt['adapter_hashes'][session.relative_to(root).as_posix()] = file_digest(stream, 'sha256').hexdigest()
+        path.write_text(json.dumps(receipt, indent=2) + '\n')
 
+
+def build(args):
     if not 1 <= args.release <= 9999 or args.output.exists():
         raise ValueError('choose a new output directory and release from 1 to 9999')
     stage = args.stage.resolve(strict=True)
@@ -60,18 +81,22 @@ def build(args):
     with tempfile.TemporaryDirectory(dir=args.output, prefix='stage-') as temporary:
         root = Path(temporary)
         backup = []
+        omitted, relocated = set(), {}
         for source in sorted(stage.rglob('*')):
             name = source.relative_to(stage).as_posix()
             if source.is_dir() and not source.is_symlink():
                 continue
             if name == 'etc/plymouth/plymouthd.conf' or source.name.split('.so', 1)[0] in ABSEIL_TEST_LIBRARIES:
+                omitted.add(name)
                 continue
             if name in SYSTEM_DEFAULTS:
-                name = f'{DESKTOP_DEFAULTS}/{name}'
+                relocated[name] = f'{DESKTOP_DEFAULTS}/{name}'
             elif name in APP_OVERRIDES:
-                name = f'{XDG_OVERRIDES}/applications/{source.name}'
-            if name in owned:
+                relocated[name] = f'{XDG_OVERRIDES}/applications/{source.name}'
+            if relocated.get(name, name) in owned:
+                omitted.add(name)
                 continue
+            name = relocated.get(name, name)
             if not name.startswith(('etc/', 'usr/')):
                 raise ValueError(f'unexpected desktop stage path: {name}')
             target = root / name
@@ -85,6 +110,8 @@ def build(args):
             else:
                 raise ValueError(f'unexpected desktop stage member: {source}')
         session = root / 'usr/bin/enzui-session'
+        if session.is_symlink() or not session.resolve().is_relative_to(root):
+            raise ValueError('expected a regular installed session launcher')
         body = session.read_text()
         if not body.startswith('#!/bin/sh\n'):
             raise ValueError('unexpected installed session launcher')
@@ -93,6 +120,7 @@ def build(args):
             '#!/bin/sh\n' + f'export XDG_DATA_DIRS="/{XDG_OVERRIDES}:${{XDG_DATA_DIRS:-/usr/local/share:/usr/share}}"\n',
             1,
         ))
+        update_receipts(root, omitted, relocated, session)
         dependencies = sorted({*RUNTIME, *requirements(*staged(root), args.target_db)})
         size = sum(p.stat().st_size for p in root.rglob('*') if not p.is_symlink() and p.is_file())
         version = f'0.1.0-{args.release}'

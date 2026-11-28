@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -50,5 +51,41 @@ def verify_desktop_dependencies():
             raise AssertionError("desktop package accepted an export without the Settings manifest")
 
 
+def verify_managed_receipts():
+    tools = Path(__file__).resolve().parent.parent / "tools"
+    update_receipts = runpy.run_path(str(tools / "build-managed-desktop"))["update_receipts"]
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        session_name = "usr/bin/enzui-session"
+        omitted = "usr/lib/enzui/compositor/prefix/lib/libabsl_scoped_mock_log.so"
+        recovery_omitted = "usr/lib/enzimos-recovery-compositor/prefix/lib/libabsl_scoped_mock_log.so"
+        default = "etc/UPower/UPower.conf"
+        vendor_default = f"usr/share/enzimos/desktop-defaults/{default}"
+        session = root / session_name
+        os_receipt = root / "usr/share/enzui/os-integration.json"
+        recovery_receipt = root / "usr/share/enzimos/recovery-compositor.json"
+        for path in (session, os_receipt, recovery_receipt):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        session.write_bytes(b"packaged launcher")
+        recovery = {"files": {recovery_omitted: "removed", "recovery-binary": "retained"}}
+        os_receipt.write_text(json.dumps({
+            "adapter_hashes": {session_name: "before packaging"},
+            "compatibility_libraries": {omitted: "removed"},
+            "desktop_os_integration": {default: "same bytes"},
+            "recovery_compositor": recovery,
+        }))
+        recovery_receipt.write_text(json.dumps(recovery))
+
+        update_receipts(root, {omitted, recovery_omitted}, {default: vendor_default}, session)
+
+        report = json.loads(os_receipt.read_text())
+        assert report["adapter_hashes"] == {session_name: hashlib.sha256(session.read_bytes()).hexdigest()}
+        assert report["compatibility_libraries"] == {}
+        assert report["desktop_os_integration"] == {vendor_default: "same bytes"}
+        assert report["recovery_compositor"] == {"files": {"recovery-binary": "retained"}}
+        assert json.loads(recovery_receipt.read_text()) == report["recovery_compositor"]
+
+
 if __name__ == "__main__":
     verify_desktop_dependencies()
+    verify_managed_receipts()
