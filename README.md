@@ -220,7 +220,7 @@ Verify the published ISO checksum and extract
 package and its detached signature from the verified candidate repository.
 Create a fallback generation and mount the new generation in the same
 isolated root and boot staging used for system updates. Stop desktop and
-package activity in that generation. Run the preflight inside it:
+package activity in that generation, then run its migration preflight.
 
 ```sh
 tools/migrate-desktop desktop-preview.tar.zst enzimos-desktop-runtime-VERSION-x86_64.pkg.tar.zst
@@ -236,10 +236,10 @@ restore the reviewed saved bytes and mode after adoption. ISO #6's installer
 edits `/etc/pam.d/enzui-lock`, so preserve that configuration. If the
 generation lacks a desktop dependency, provide its original signed archive
 with repeatable `--dependency ARCHIVE` arguments. ISO #6 lacks Hyprpicker.
-Run with `--apply` to install using the normal pacman trust policy and exact
-per-path overwrites. The apply step checks that every incoming path has the
-new owner. Keep the fallback generation selectable and
-confirm the new one only after verifying desktop login, compositor and portal
+Run with `--apply` to install with exact per-path overwrites. The transaction
+requires trusted signatures on all local archives. The apply step checks that
+every incoming path has the new owner. Keep the fallback generation selectable
+and confirm the new one after verifying desktop login, compositor and portal
 operation.
 
 ### Arch ABI rebuild workflow
