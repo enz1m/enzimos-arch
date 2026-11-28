@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Restore the working boot default after a migration trial
+ConditionPathExists=/var/lib/enzimos-control/rolling-apply.json
+After=systemd-user-sessions.service display-manager.service enzimos-migration-settings.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/enzimos-migration/enzimos-policy generation confirm-rolling
+RestartForceExitStatus=75
+RestartSec=30s

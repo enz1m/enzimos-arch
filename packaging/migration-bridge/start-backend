@@ -1,0 +1,7 @@
+#!/usr/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+if [ "$(readlink /usr/lib/enzui/bin/enzui-settings)" = /usr/lib/enzimos-migration/enzui-settings ]; then
+    exec /usr/lib/enzimos-migration/enzimos-system-backend
+fi
+exec /usr/lib/enzimos-backend/enzimos-system-backend

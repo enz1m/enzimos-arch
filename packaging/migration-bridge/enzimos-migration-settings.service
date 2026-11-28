@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Activate Settings migration review on the original enzimOS desktop
+ConditionPathExists=/etc/enzimos/updates.json
+After=local-fs.target
+StartLimitIntervalSec=5min
+StartLimitBurst=8
+Before=systemd-user-sessions.service display-manager.service enzimos-update-refresh.service
+
+[Service]
+Type=oneshot
+Restart=on-failure
+RestartSec=15s
+ExecStart=/usr/lib/enzimos-migration/enzimos-policy update activate-migration

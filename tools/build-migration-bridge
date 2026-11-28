@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Build the unsigned TUF bootstrap package for the three legacy desktop inventories."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+
+REPO = Path(__file__).resolve().parents[1]
+RECIPE = REPO / 'packaging/migration-bridge'
+ANCHOR = 'usr/bin/enzimos-installer'
+SETTINGS = 'usr/lib/enzui/bin/enzui-settings'
+ORIGINALS = {
+    '5b6a5e0a2b3565fededee52ad249c776eb7c460424a88d578488033b97df3a35': 'ISO #5',
+    '134db8acb1fdd150fb3bb2c9ab44d322b11a75b34d730f44b8803453c517311a': 'ISO #6',
+    'f11b2680635a6b5104e70124e05e1e05fcb8032fd996a27ca5b1275872c7e1bf': 'ISO #7',
+}
+
+
+def digest(stream):
+    return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def sha256(path):
+    with path.open('rb') as stream:
+        return digest(stream)
+
+
+def inventory(archive):
+    entries = {}
+    metadata = []
+    with tarfile.open(archive, mode='r|zst') as tar:
+        for member in tar:
+            name = member.name.removeprefix('./')
+            if member.isdir() or name in ('.BUILDINFO', '.MTREE'):
+                continue
+            if name == '.PKGINFO' and member.isfile():
+                metadata = tar.extractfile(member).read().decode().splitlines()
+                continue
+            if (not name.startswith(('etc/', 'usr/'))
+                    or any(part in ('', '.', '..') for part in name.split('/'))
+                    or not re.fullmatch(r'[A-Za-z0-9_./+@ -]+', name)
+                    or name in entries or member.uid != 0 or member.gid != 0):
+                raise ValueError(f'unexpected desktop member {member.name}')
+            if member.isfile():
+                entries[name] = dict(mode=member.mode, bytes=member.size,
+                                     sha256=digest(tar.extractfile(member)))
+            elif member.issym():
+                entries[name] = dict(link=member.linkname)
+            else:
+                raise ValueError(f'unsupported desktop member {member.name}')
+    for row in metadata:
+        if row.startswith('backup = '):
+            name = row.removeprefix('backup = ')
+            if not name.startswith('etc/') or 'mode' not in entries.get(name, {}):
+                raise ValueError(f'unsupported desktop backup member {name}')
+            entries[name]['backup'] = True
+    return entries, metadata
+
+
+def build(args):
+    originals = []
+    hashes = set()
+    for archive in args.original:
+        checksum = sha256(archive)
+        if checksum not in ORIGINALS or checksum in hashes:
+            raise ValueError(f'unrecognized or duplicate original desktop archive {archive}')
+        hashes.add(checksum)
+        files, metadata = inventory(archive)
+        if metadata or ANCHOR not in files or SETTINGS not in files:
+            raise ValueError(f'missing original desktop identity in {archive}')
+        originals.append(dict(iso=ORIGINALS[checksum], sha256=checksum,
+                              anchors={ANCHOR: files[ANCHOR]}, files=files))
+    if hashes != ORIGINALS.keys():
+        raise ValueError('all three verified original desktop archives are required')
+    if len({row['anchors'][ANCHOR]['sha256'] for row in originals}) != len(originals):
+        raise ValueError('original Installer executables are not distinct')
+
+    incoming, metadata = inventory(args.desktop)
+    if 'pkgname = enzimos-desktop-runtime' not in metadata:
+        raise ValueError('expected the managed desktop package')
+    with args.settings.open('rb') as binary:
+        if binary.read(4) != b'\x7fELF':
+            raise ValueError('expected the Settings ELF executable')
+    settings = dict(mode=0o755, bytes=args.settings.stat().st_size, sha256=sha256(args.settings))
+    manifest = dict(schema=1, originals=sorted(originals, key=lambda row: row['iso']),
+                    incoming=dict(sha256=sha256(args.desktop), files=incoming), settings=settings)
+
+    out = args.output.resolve()
+    out.mkdir(mode=0o700)
+    root = out / 'bridge'
+    executable = root / 'usr/lib/enzimos-migration/enzui-settings'
+    executable.parent.mkdir(parents=True)
+    shutil.copyfile(args.settings, executable)
+    executable.chmod(0o755)
+    binaries = {
+        'usr/lib/enzimos-native/enzimos-policy': 'enzimos-policy',
+        'usr/lib/enzimos-native/enzimos-rolling-transaction': 'enzimos-rolling-transaction',
+        'usr/lib/enzimos-backend/enzimos-system-backend': 'enzimos-system-backend',
+    }
+    for member, destination in binaries.items():
+        binary = executable.parent / destination
+        with binary.open('xb') as stream:
+            subprocess.run(['bsdtar', '-qxOf', args.native_runtime, member], stdout=stream, check=True)
+        with binary.open('rb') as stream:
+            if stream.read(4) != b'\x7fELF':
+                raise ValueError(f'expected native executable {member}')
+        binary.chmod(0o755)
+    launcher = executable.parent / 'start-backend'
+    shutil.copyfile(RECIPE / launcher.name, launcher)
+    launcher.chmod(0o755)
+    data = root / 'usr/share/enzimos'
+    data.mkdir(parents=True)
+    (data / 'migration.json').write_text(json.dumps(manifest, sort_keys=True, separators=(',', ':')) + '\n')
+    shutil.copyfile(RECIPE / 'arch-mirrorlist', data / 'migration-mirrorlist')
+    systemd = root / 'usr/lib/systemd/system'
+    wants = systemd / 'multi-user.target.wants'
+    wants.mkdir(parents=True)
+    service = 'enzimos-migration-settings.service'
+    shutil.copyfile(RECIPE / service, systemd / service)
+    (wants / service).symlink_to('../' + service)
+    confirm = 'enzimos-migration-confirm.service'
+    shutil.copyfile(RECIPE / confirm, systemd / confirm)
+    graphical = systemd / 'graphical.target.wants'
+    graphical.mkdir()
+    (graphical / confirm).symlink_to('../' + confirm)
+    backend = systemd / 'enzimos-system-backend.service.d'
+    backend.mkdir()
+    (backend / '20-migration.conf').write_text(
+        '[Unit]\nAfter=enzimos-migration-settings.service\n'
+        '[Service]\nExecStart=\nExecStart=/usr/lib/enzimos-migration/start-backend\n')
+    timer = systemd / 'enzimos-update-refresh.timer.d'
+    timer.mkdir()
+    (timer / '20-migration.conf').write_text('[Timer]\nOnBootSec=30s\nRandomizedDelaySec=10s\n')
+
+    subprocess.run(['bsdtar', '-cf', 'bridge.tar', 'bridge'], cwd=out, check=True)
+    shutil.copyfile(REPO / 'LICENSE', out / 'LICENSE')
+    recipe = (RECIPE / 'PKGBUILD.in').read_text()
+    recipe = recipe.replace('@BRIDGE_SHA256@', sha256(out / 'bridge.tar'))
+    recipe = recipe.replace('@LICENSE_SHA256@', sha256(out / 'LICENSE'))
+    recipe = recipe.replace('pkgrel=1', f'pkgrel={args.release}')
+    elf = [str(REPO / 'tools/package_elf_deps.py')]
+    for database in args.target_db:
+        elf += ['--target-db', str(database)]
+    dependencies = subprocess.check_output([*elf, 'generate', root], text=True).splitlines()
+    recipe += ''.join(f"depends+=('{dependency}')\n" for dependency in dependencies)
+    (out / 'PKGBUILD').write_text(recipe)
+    subprocess.run(['makepkg', '--nodeps', '--nosign', '--noconfirm'], cwd=out, check=True,
+                   env=dict(os.environ, PKGDEST=str(out)))
+    archive = out / f'enzimos-migration-bridge-0.1.0-{args.release}-x86_64.pkg.tar.zst'
+    subprocess.run([*elf, 'check', archive], check=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--original', type=Path, action='append', required=True)
+    parser.add_argument('--desktop', type=Path, required=True)
+    parser.add_argument('--settings', type=Path, required=True)
+    parser.add_argument('--native-runtime', type=Path, required=True)
+    parser.add_argument('--release', type=int, default=1)
+    parser.add_argument('--target-db', type=Path, action='append', required=True)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    if args.release < 1:
+        parser.error('release must be positive')
+    try:
+        build(args)
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error))
