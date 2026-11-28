@@ -7,6 +7,7 @@ recipe_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 case "$package" in
     enzimos-llama-cpu) build_dependencies=(pkgconf openssl) ;;
     enzimos-sherpa-onnx-cpu) build_dependencies=(onnxruntime-cpu patchelf) ;;
+    enzimos-whisper-cpu) build_dependencies=() ;;
     *) exit 1 ;;
 esac
 if [[ $1 == install-deps ]]; then
@@ -49,6 +50,11 @@ case "$package" in
         "$cli" --help >help.log 2>&1 || result=$?
         [[ $result -le 1 ]]
         grep -Fq -- '--tokens=' help.log
+        ;;
+    enzimos-whisper-cpu)
+        cpu="$base/usr/lib/enzimos-inference/speech"
+        objdump -d "$cpu/libggml-cpu.so" | awk '/ymm[0-9]/ {found=1} END {exit !found}'
+        "$cpu/whisper-cli" --help
         ;;
 esac
 sha=$(sha256sum "$archive" | cut -d ' ' -f 1)

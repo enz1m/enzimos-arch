@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-whisper-cpu
+pkgver=0.1.0
+pkgrel=2
+pkgdesc='CPU Whisper runtime for enzimOS'
+arch=('x86_64')
+url='https://github.com/ggml-org/whisper.cpp'
+license=('MIT')
+depends=('glibc' 'libgcc_s.so' 'libgomp.so' 'libstdc++.so')
+makedepends=('cmake' 'ninja')
+options=('!debug' '!lto')
+_whisper=1.9.5
+source=("whisper.cpp-$_whisper.tar.gz::$url/archive/refs/tags/v$_whisper.tar.gz")
+sha256sums=('ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720')
+
+build() {
+    cmake -S "$srcdir/whisper.cpp-$_whisper" -B "$srcdir/whisper-build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX512=OFF \
+        -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON \
+        -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
+        -DGGML_VULKAN=OFF -DWHISPER_BUILD_TESTS=OFF \
+        -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF
+    cmake --build "$srcdir/whisper-build" --target whisper-cli --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+}
+
+package() {
+    local glibc
+    glibc=$(pacman -Q glibc)
+    depends+=("glibc=${glibc#* }")
+    local destination="$pkgdir/usr/lib/enzimos-inference/speech" bin="$srcdir/whisper-build/bin"
+    install -Dm755 "$bin/whisper-cli" "$destination/whisper-cli"
+    cp -a "$bin"/libggml*.so* "$bin"/libwhisper.so* "$destination/"
+    install -Dm644 "$srcdir/whisper.cpp-$_whisper/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/whisper.cpp-LICENSE"
+}

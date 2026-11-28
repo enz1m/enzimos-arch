@@ -35,7 +35,7 @@
   "enzimos-terminal": "native-apps",
   "enzimos-text": "native-apps",
   "enzimos-update-client": "release-workstation",
-  "enzimos-whisper-cpu": "release-workstation",
+  "enzimos-whisper-cpu": "native-recipes",
   "enzui-desktop": "release-workstation",
   "enzui-mcp-center": "host-services"
 }
