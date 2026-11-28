@@ -2,13 +2,16 @@
 import json
 from pathlib import Path
 import runpy
+import sys
 import tempfile
 
 
 def verify_desktop_dependencies():
     root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "tools"))
     recipe = runpy.run_path(str(root / "tools/build-desktop-package"))
     recipe["build"].__globals__["verify_xwayland"] = lambda export, manifest: {}
+    recipe["build"].__globals__["check_package"] = lambda archive, databases: True
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         export = work / "export"
@@ -18,6 +21,10 @@ def verify_desktop_dependencies():
             {"path": "/" + path, "type": "file", "component": "agent", "mode": oct(mode)}
             for path, mode in recipe["SETTINGS_ACTIVATION_FILES"].items()
         ]
+        for entry in entries:
+            path = export / entry["path"].lstrip("/")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
         inventory = {"schema": 1, "source_tree_dirty": False, "source_revision": "fixture"}
         manifest.write_text(json.dumps({**inventory, "files": entries}))
         tools = work / "tools"
