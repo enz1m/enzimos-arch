@@ -9,6 +9,7 @@ Before=systemd-user-sessions.service display-manager.service enzimos-update-refr
 
 [Service]
 Type=oneshot
+TimeoutStartSec=2min
 Restart=on-failure
 RestartSec=15s
-ExecStart=/usr/lib/enzimos-migration/enzimos-policy update activate-migration
+ExecStart=/usr/lib/enzimos-migration/activate-settings

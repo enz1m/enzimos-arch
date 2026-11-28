@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+set -eu
+
+# Keep user sessions and D-Bus activation ordered behind the lock retries.
+for ((attempt = 0; attempt < 45; attempt++)); do
+    status=0
+    result=$(/usr/lib/enzimos-migration/enzimos-policy update activate-migration) || status=$?
+    if [[ $result != '{"error":"service-busy"}' ]]; then
+        printf '%s\n' "$result"
+        exit "$status"
+    fi
+    sleep 2
+done
+printf '%s\n' "$result"
+exit "$status"

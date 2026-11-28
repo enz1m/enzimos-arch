@@ -112,7 +112,7 @@ def build(args):
             if stream.read(4) != b'\x7fELF':
                 raise ValueError(f'expected native executable {member}')
         binary.chmod(0o755)
-    for name in ('start-backend', 'start-refresh'):
+    for name in ('activate-settings', 'start-backend', 'start-refresh'):
         launcher = executable.parent / name
         shutil.copyfile(RECIPE / name, launcher)
         launcher.chmod(0o755)
