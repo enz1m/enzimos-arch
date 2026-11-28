@@ -7,6 +7,7 @@ recipe_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 case "$package" in
     enzimos-llama-cpu) build_dependencies=(pkgconf openssl) ;;
     enzimos-sherpa-onnx-cpu) build_dependencies=(onnxruntime-cpu patchelf) ;;
+    enzimos-streaming-speech) build_dependencies=(onnxruntime-cpu patchelf pkgconf systemd) ;;
     enzimos-whisper-cpu) build_dependencies=() ;;
     *) exit 1 ;;
 esac
@@ -25,10 +26,16 @@ SOURCE_DATE_EPOCH=$(cat "$recipe_dir/source-date-epoch")
 base="$HOME/native-recipe"
 mkdir -p "$base"
 cd "$base"
+recipe="$recipe_dir/PKGBUILD"
+if [[ $package == enzimos-streaming-speech ]]; then
+    if [[ $1 == prepare ]]; then cp -a "$recipe_dir/recipe-source/." "$base/"; fi
+    recipe="$recipe_dir/recipe-source/streaming-speech/PKGBUILD"
+    cd streaming-speech
+fi
 if [[ $1 == prepare ]]; then
-    grep -Fxq "pkgname=$package" "$recipe_dir/PKGBUILD"
-    grep -Fxq "pkgver=$version" "$recipe_dir/PKGBUILD"
-    sed -E "s/^pkgrel=[0-9]+$/pkgrel=$release/" "$recipe_dir/PKGBUILD" > PKGBUILD
+    grep -Fxq "pkgname=$package" "$recipe"
+    grep -Fxq "pkgver=$version" "$recipe"
+    sed -E "s/^pkgrel=[0-9]+$/pkgrel=$release/" "$recipe" > PKGBUILD
     grep -Fxq "pkgrel=$release" PKGBUILD
     makepkg --nobuild --nodeps --nosign --noconfirm
     exit
@@ -55,6 +62,13 @@ case "$package" in
         cpu="$base/usr/lib/enzimos-inference/speech"
         objdump -d "$cpu/libggml-cpu.so" | awk '/ymm[0-9]/ {found=1} END {exit !found}'
         "$cpu/whisper-cli" --help
+        ;;
+    enzimos-streaming-speech)
+        worker="$base/usr/lib/enzimos-inference/streaming-speech/enzimos-streaming-speech"
+        result=0
+        "$worker" >help.log 2>&1 || result=$?
+        [[ $result == 2 ]]
+        grep -Fxq 'usage: enzimos-streaming-speech SOCKET_PATH' help.log
         ;;
 esac
 sha=$(sha256sum "$archive" | cut -d ' ' -f 1)

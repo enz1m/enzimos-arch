@@ -29,7 +29,7 @@
   "enzimos-rust-updates": "release-workstation",
   "enzimos-sherpa-onnx-cpu": "native-recipes",
   "enzimos-store": "native-apps",
-  "enzimos-streaming-speech": "release-workstation",
+  "enzimos-streaming-speech": "native-recipes",
   "enzimos-system-backend": "release-workstation",
   "enzimos-task-manager": "native-apps",
   "enzimos-terminal": "native-apps",

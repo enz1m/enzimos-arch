@@ -1,5 +1,12 @@
 {
   "enzimos-llama-cpu": {"recipe": "llama-cpu", "version": "0.1.1", "release": 3},
   "enzimos-sherpa-onnx-cpu": {"recipe": "sherpa-onnx-cpu", "version": "1.13.8", "release": 2},
+  "enzimos-streaming-speech": {
+    "recipe": "streaming-speech",
+    "repo": "enzimos-inference-service",
+    "commit": "1a5955474de2c5f917eb192c020865b1ebd2cf2d",
+    "version": "0.1.0",
+    "release": 2
+  },
   "enzimos-whisper-cpu": {"recipe": "whisper-cpu", "version": "0.1.0", "release": 2}
 }

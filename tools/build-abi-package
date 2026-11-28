@@ -33,9 +33,26 @@ chmod 0755 "$inputs"
 if [[ $family == native-recipes ]]; then
     recipe=$(jq -er --arg package "$package" '.[$package].recipe' "$inputs/sources.json")
     [[ $recipe =~ ^[a-z0-9-]+$ ]]
-    cp "$base/packaging/$recipe/PKGBUILD" "$inputs/PKGBUILD"
-    git -C "$base" rev-parse HEAD >"$inputs/source-revision"
-    git -C "$base" show -s --format=%ct HEAD >"$inputs/source-date-epoch"
+    checkout=$base
+    repo=$(jq -r --arg package "$package" '.[$package].repo // ""' "$inputs/sources.json")
+    if [[ -n $repo ]]; then
+        commit=$(jq -er --arg package "$package" '.[$package].commit' "$inputs/sources.json")
+        [[ $repo =~ ^[a-z0-9-]+$ && $commit =~ ^[0-9a-f]{40}$ ]]
+        gh api "repos/enz1m/$repo/commits/$commit" | jq -e '.commit.verification.verified'
+        checkout="$inputs/source-checkout"
+        git init -q "$checkout"
+        GIT_ALLOW_PROTOCOL=https git -C "$checkout" fetch --quiet --depth 1 \
+            "https://github.com/enz1m/$repo.git" "$commit"
+        [[ $(git -C "$checkout" rev-parse FETCH_HEAD) == "$commit" ]]
+        git -C "$checkout" checkout --detach --quiet "$commit"
+        mkdir "$inputs/recipe-source"
+        git -C "$checkout" archive HEAD LICENSE "$recipe" | tar -x -C "$inputs/recipe-source"
+    else
+        cp "$base/packaging/$recipe/PKGBUILD" "$inputs/PKGBUILD"
+    fi
+    git -C "$checkout" rev-parse HEAD >"$inputs/source-revision"
+    git -C "$checkout" show -s --format=%ct HEAD >"$inputs/source-date-epoch"
+    printf 'source-checkout\n' >"$inputs/.dockerignore"
 else
     commit=$(jq -er --arg package "$package" '.[$package].commit' "$inputs/sources.json")
     repo=$(jq -er --arg package "$package" '.[$package].repo // $package' "$inputs/sources.json")
