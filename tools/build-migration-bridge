@@ -112,9 +112,10 @@ def build(args):
             if stream.read(4) != b'\x7fELF':
                 raise ValueError(f'expected native executable {member}')
         binary.chmod(0o755)
-    launcher = executable.parent / 'start-backend'
-    shutil.copyfile(RECIPE / launcher.name, launcher)
-    launcher.chmod(0o755)
+    for name in ('start-backend', 'start-refresh'):
+        launcher = executable.parent / name
+        shutil.copyfile(RECIPE / name, launcher)
+        launcher.chmod(0o755)
     data = root / 'usr/share/enzimos'
     data.mkdir(parents=True)
     (data / 'migration.json').write_text(json.dumps(manifest, sort_keys=True, separators=(',', ':')) + '\n')
@@ -135,6 +136,9 @@ def build(args):
     (backend / '20-migration.conf').write_text(
         '[Unit]\nAfter=enzimos-migration-settings.service\n'
         '[Service]\nExecStart=\nExecStart=/usr/lib/enzimos-migration/start-backend\n')
+    refresh = systemd / 'enzimos-update-refresh.service.d'
+    refresh.mkdir()
+    shutil.copyfile(RECIPE / 'refresh.conf', refresh / '20-migration.conf')
     timer = systemd / 'enzimos-update-refresh.timer.d'
     timer.mkdir()
     (timer / '20-migration.conf').write_text('[Timer]\nOnBootSec=30s\nRandomizedDelaySec=10s\n')

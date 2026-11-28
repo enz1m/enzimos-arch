@@ -2,10 +2,10 @@
 pkgname=enzimos-migration-bridge
 pkgver=0.1.0
 pkgrel=1
-pkgdesc='Desktop migration review for TUF-enrolled enzimOS installations'
+pkgdesc='Desktop migration review for original enzimOS installations'
 arch=('x86_64')
 license=('MIT')
-depends=('enzimos-rust-packages>=0.2.0-3')
+depends=('enzimos-rust-packages>=0.2.0-3' 'enzimos-archive-keyring')
 options=('!strip' '!debug')
 source=('bridge.tar' 'LICENSE')
 sha256sums=('@BRIDGE_SHA256@' '@LICENSE_SHA256@')

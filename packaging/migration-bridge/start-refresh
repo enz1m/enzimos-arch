@@ -1,0 +1,9 @@
+#!/usr/bin/sh
+# SPDX-License-Identifier: MIT
+set -eu
+if [ "$(readlink /usr/lib/enzui/bin/enzui-settings)" = /usr/lib/enzimos-migration/enzui-settings ]; then
+    exec /usr/lib/enzimos-migration/enzimos-policy update rolling-check
+fi
+if [ -f /etc/enzimos/updates.json ]; then
+    exec /usr/bin/enzimos-updates refresh
+fi
