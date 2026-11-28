@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-sherpa-onnx-cpu
+pkgver=1.13.8
+pkgrel=2
+pkgdesc='CPU speech recognition runtime for enzimOS'
+arch=('x86_64')
+url='https://github.com/k2-fsa/sherpa-onnx'
+license=('Apache-2.0')
+depends=('glibc' 'libgcc_s.so' 'libstdc++.so' 'onnxruntime-cpu')
+makedepends=('cmake' 'git' 'ninja' 'patchelf')
+options=('!debug' '!lto')
+source=("sherpa-onnx-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('b0374cc56dbc186d442ae73d5de743bb092470b640c4c50ce7b029044c0c4fa8')
+
+prepare() {
+    local header
+    header=$(pacman -Qlq onnxruntime-cpu | sed -n '\@/onnxruntime_cxx_api.h$@p')
+    [[ -f "$header" && -f /usr/lib/libonnxruntime.so ]] || return 1
+    SHERPA_ONNXRUNTIME_INCLUDE_DIR="${header%/*}" SHERPA_ONNXRUNTIME_LIB_DIR=/usr/lib \
+        cmake -S "$srcdir/sherpa-onnx-$pkgver" -B "$srcdir/sherpa-build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+        -DSHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE=ON \
+        -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
+        -DSHERPA_ONNX_ENABLE_TTS=OFF -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF \
+        -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF -DSHERPA_ONNX_LINK_LIBSTDCPP_STATICALLY=OFF
+}
+
+build() {
+    cmake --build "$srcdir/sherpa-build" --target sherpa-onnx-offline --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+    patchelf --remove-rpath "$srcdir/sherpa-build/bin/sherpa-onnx-offline"
+}
+
+package() {
+    local glibc onnxruntime
+    glibc=$(pacman -Q glibc)
+    onnxruntime=$(pacman -Q onnxruntime-cpu)
+    depends+=("glibc=${glibc#* }" "onnxruntime-cpu=${onnxruntime#* }")
+    install -Dm755 "$srcdir/sherpa-build/bin/sherpa-onnx-offline" \
+        "$pkgdir/usr/lib/enzimos-inference/speech-onnx/sherpa-onnx-offline"
+    install -Dm644 "$srcdir/sherpa-onnx-$pkgver/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/sherpa-onnx-LICENSE"
+}
