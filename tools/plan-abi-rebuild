@@ -82,8 +82,9 @@ def plan(addon, system, arch, routes):
         'plain': plain, 'managed': installed, 'artifacts': list(builds.values()),
         'native_apps': sorted({name for name, _ in builds if routes.get(name) == 'native-apps'}),
         'host_services': sorted({name for name, _ in builds if routes.get(name) == 'host-services'}),
+        'native_recipes': sorted({name for name, _ in builds if routes.get(name) == 'native-recipes'}),
         'release_workstation': sorted({name for name, _ in builds if routes.get(name) not in
-                                       ('native-apps', 'host-services')}),
+                                       ('native-apps', 'host-services', 'native-recipes')}),
     }
 
 

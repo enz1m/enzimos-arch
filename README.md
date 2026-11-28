@@ -249,7 +249,8 @@ The scheduled workflow is disabled unless the repository variable
 `abi-rebuild-dispatch` environment for the protected default branch before
 enabling it. The watch records the archive digests and affected packages in
 both repository stacks. The build job checks the tuple again, builds routed
-apps and services from verified sources, and attests unsigned artifacts.
+apps, services and native recipes from verified sources, and attests unsigned
+artifacts.
 `release_workstation` entries in the plan need the corresponding native runtime,
 desktop or fork builders. Keep the entire dependency set on the release
 workstation for review and qualification before publication.

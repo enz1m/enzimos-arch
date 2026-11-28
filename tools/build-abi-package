@@ -8,7 +8,7 @@ release=$3
 plan=$4
 mirror=$5
 output=$6
-[[ $package =~ ^[a-z0-9-]+$ && $family =~ ^(native-apps|host-services)$ &&
+[[ $package =~ ^[a-z0-9-]+$ && $family =~ ^(native-apps|host-services|native-recipes)$ &&
    $release =~ ^[1-9][0-9]{0,3}$ ]]
 [[ $mirror == https://geo.mirror.pkgbuild.com || $mirror == https://london.mirror.pkgbuild.com ]]
 base=$(cd -- "$(dirname -- "$0")/.." && pwd)
@@ -30,9 +30,17 @@ if [[ $package == enzimos-remote-access ]]; then
     mv "$inputs/sources.new" "$inputs/sources.json"
 fi
 chmod 0755 "$inputs"
-commit=$(jq -er --arg package "$package" '.[$package].commit' "$inputs/sources.json")
-repo=$(jq -er --arg package "$package" '.[$package].repo // $package' "$inputs/sources.json")
-gh api "repos/enz1m/$repo/commits/$commit" | jq -e '.commit.verification.verified'
+if [[ $family == native-recipes ]]; then
+    recipe=$(jq -er --arg package "$package" '.[$package].recipe' "$inputs/sources.json")
+    [[ $recipe =~ ^[a-z0-9-]+$ ]]
+    cp "$base/packaging/$recipe/PKGBUILD" "$inputs/PKGBUILD"
+    git -C "$base" rev-parse HEAD >"$inputs/source-revision"
+    git -C "$base" show -s --format=%ct HEAD >"$inputs/source-date-epoch"
+else
+    commit=$(jq -er --arg package "$package" '.[$package].commit' "$inputs/sources.json")
+    repo=$(jq -er --arg package "$package" '.[$package].repo // $package' "$inputs/sources.json")
+    gh api "repos/enz1m/$repo/commits/$commit" | jq -e '.commit.verification.verified'
+fi
 jq -er '.arch | to_entries | sort_by(.key)[] | "\(.value)  \(.key)"' "$plan" >"$inputs/arch-databases.sha256"
 jq -er --arg package "$package" '.artifacts[] | select(.package == $package) | .version' "$plan" >"$inputs/previous-versions"
 cat >"$inputs/Dockerfile" <<'DOCKER'

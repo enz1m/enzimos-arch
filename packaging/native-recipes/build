@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+package=$2
+recipe_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+case "$package" in
+    enzimos-llama-cpu) build_dependencies=(pkgconf openssl) ;;
+    enzimos-sherpa-onnx-cpu) build_dependencies=(onnxruntime-cpu patchelf) ;;
+    *) exit 1 ;;
+esac
+if [[ $1 == install-deps ]]; then
+    sync=(-Syu)
+    if [[ ${ENZIMOS_FIXED_SYNC_DB:-0} == 1 ]]; then sync=(-Su); fi
+    pacman "${sync[@]}" --noconfirm --needed base-devel git jq python cmake ninja "${build_dependencies[@]}"
+    exit
+fi
+[[ $EUID != 0 ]]
+read -r version release < <(jq -er --arg package "$package" \
+    '.[$package] | [.version, .release] | @tsv' "$recipe_dir/sources.json")
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $release =~ ^[1-9][0-9]{0,3}$ ]]
+export SOURCE_DATE_EPOCH CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2
+SOURCE_DATE_EPOCH=$(cat "$recipe_dir/source-date-epoch")
+base="$HOME/native-recipe"
+mkdir -p "$base"
+cd "$base"
+if [[ $1 == prepare ]]; then
+    grep -Fxq "pkgname=$package" "$recipe_dir/PKGBUILD"
+    grep -Fxq "pkgver=$version" "$recipe_dir/PKGBUILD"
+    sed -E "s/^pkgrel=[0-9]+$/pkgrel=$release/" "$recipe_dir/PKGBUILD" > PKGBUILD
+    grep -Fxq "pkgrel=$release" PKGBUILD
+    makepkg --nobuild --nodeps --nosign --noconfirm
+    exit
+fi
+[[ $1 == package ]]
+output=${NATIVE_PACKAGE_OUTPUT:-/output}
+PKGDEST="$output" makepkg --noextract --nodeps --nosign --noconfirm
+archive="$output/$package-$version-$release-x86_64.pkg.tar.zst"
+bsdtar -xf "$archive" -C "$base"
+case "$package" in
+    enzimos-llama-cpu)
+        cpu="$base/usr/lib/enzimos-inference/cpu"
+        objdump -d "$cpu/libggml-cpu.so" | awk '/ymm[0-9]/ {found=1} END {exit !found}'
+        "$cpu/llama-server" --version
+        ;;
+    enzimos-sherpa-onnx-cpu)
+        cli="$base/usr/lib/enzimos-inference/speech-onnx/sherpa-onnx-offline"
+        result=0
+        "$cli" --help >help.log 2>&1 || result=$?
+        [[ $result -le 1 ]]
+        grep -Fq -- '--tokens=' help.log
+        ;;
+esac
+sha=$(sha256sum "$archive" | cut -d ' ' -f 1)
+jq -n --arg name "$package" --arg file "${archive##*/}" --arg hash "$sha" \
+    --arg revision "$(cat "$recipe_dir/source-revision")" --arg version "$version" --argjson release "$release" \
+    '{schema:1,package_name:$name,package:$file,sha256:$hash,revision:$revision,version:$version,
+      release:$release,release_authorized:false}' >"$output/build.json"
+pacman -Q >"$output/build-environment.txt"

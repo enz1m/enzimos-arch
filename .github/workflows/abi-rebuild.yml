@@ -53,7 +53,8 @@ jobs:
           done
           tools/plan-abi-rebuild "$directory" >"$directory/plan.json"
           jq -c '[(.native_apps[] | {package: ., family: "native-apps"}),
-                  (.host_services[] | {package: ., family: "host-services"})]' "$directory/plan.json" >"$directory/matrix.json"
+                  (.host_services[] | {package: ., family: "host-services"}),
+                  (.native_recipes[] | {package: ., family: "native-recipes"})]' "$directory/plan.json" >"$directory/matrix.json"
           {
             printf 'key=%s\n' "$(jq -r '.key' "$directory/plan.json")"
             printf 'mirror=%s\n' "$mirror"
