@@ -130,10 +130,10 @@ The [ISO builder](https://github.com/enz1m/enzimos-build) also reads the
 signed `enzimos-os` repository at `packages.enzim.dev/enzimos-os/x86_64`. It
 holds the installer, recovery and update runtimes, system policy, the
 greetd, keyring and portal replacements, the local AI packages, the recovery
-environment and two data packages: the staged desktop and the live installer
-runtime layout. The staged desktop must carry the matching Xwayland binary,
-license and export manifest from the Shell build. Arch systems never configure
-this repository.
+environment, the managed desktop runtime and data for the live installer
+layout. The desktop package carries the matching Xwayland binary, license and
+export manifest from the Shell build. Arch systems never configure this
+repository.
 
 ```sh
 tools/build-os-repo --reports /path/to/build-report.json ... \
