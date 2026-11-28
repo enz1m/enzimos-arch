@@ -194,7 +194,8 @@ through `dlopen`.
 
 To check packages against an intended distribution, pass repeatable
 `--target-db` arguments before the subcommand, in Pacman repository priority
-order. A fallback exact owner must also exist in those databases. Use
+order. Pass the same arguments to `build-repo` or `build-os-repo` to run
+the coverage check on all selected archives before signing. A fallback exact owner must also exist in those databases. Use
 `check --audit` for tab-delimited filename, package, installed ELF path,
 NEEDED, ELF class, dependency and result. Check package-level availability
 with `tools/check-sonames --exact-packages --json`. Pass higher-priority

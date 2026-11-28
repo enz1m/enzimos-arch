@@ -40,6 +40,8 @@ from pathlib import Path
 
 from desktop_companion import verify_stage_xwayland
 
+from package_elf_deps import check_package
+
 FINGERPRINT = '66CEB56F3018F39D2491A3B24C558611AFC55399'
 PUBLISHED = 'https://packages.enzim.dev/enzimos/x86_64/'
 DATABASES = ('enzimos.db', 'enzimos.files')
@@ -215,6 +217,9 @@ def build(args):
                 raise SystemExit(f'{source} is not a {DATA[name]} tree')
             packages[name] = data_package(name, source.resolve(strict=True), args.release, args.output)
     for path in packages.values():
+        if args.target_db and not check_package(path, args.target_db):
+            raise SystemExit(f'{path}: ELF dependency coverage failed')
+    for path in packages.values():
         subprocess.run([*sign, '--detach-sign', '--output', str(path) + '.sig', str(path)], env=env, check=True)
     subprocess.run(['repo-add', '--quiet', '--include-sigs', str(args.output / 'enzimos-os.db.tar.gz'),
                     *sorted(str(p) for p in packages.values())], check=True)
@@ -236,6 +241,8 @@ if __name__ == '__main__':
     parser.add_argument('--release', type=int, required=True)
     parser.add_argument('--signer', type=Path, required=True)
     parser.add_argument('--passphrase-file', type=Path)
+    parser.add_argument('--target-db', type=Path, action='append', default=[],
+                        help='verify ELF dependency coverage against target databases before signing')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--exclude', action='append', default=[], metavar='PACKAGE',
                         help='leave a system package out, e.g. to stage a first delivery below the 2 GiB release limit')
