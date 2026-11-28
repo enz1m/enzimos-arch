@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+umask 077
+
+primary=66CEB56F3018F39D2491A3B24C558611AFC55399
+if [[ $# != 3 || $1 != --execute ]]; then
+    echo "Usage: prepare-rebuild-signer --execute OFFLINE_GNUPGHOME NEW_PRIVATE_DIRECTORY" >&2
+    exit 2
+fi
+keyhome=$(realpath -e -- "$2")
+output=$(realpath -m -- "$3")
+test ! -e "$output"
+test -t 0
+gpg=(gpg --homedir "$keyhome" --no-auto-key-retrieve)
+"${gpg[@]}" --list-secret-keys "$primary"
+read -r -p "Type the Pacman primary fingerprint to add a signing subkey: " confirmation
+[[ $confirmation == "$primary" ]]
+
+subkeys() {
+    "${gpg[@]}" --with-colons --list-secret-keys --with-subkey-fingerprint "$primary" |
+        awk -F: '$1 == "ssb" {subkey=1} $1 == "fpr" && subkey {print $10; subkey=0}' |
+        LC_ALL=C sort
+}
+before=$(subkeys)
+"${gpg[@]}" --quick-add-key "$primary" ed25519 sign 1y
+mapfile -t added < <(LC_ALL=C comm -13 <(printf '%s\n' "$before" | sed '/^$/d') <(subkeys))
+[[ ${#added[@]} == 1 ]]
+mkdir -m 700 -- "$output"
+"${gpg[@]}" --export "$primary" > "$output/enzimos.gpg"
+"${gpg[@]}" --export-secret-subkeys "${added[0]}!" > "$output/rebuild-subkey.gpg"
+printf '%s\n' "${added[0]}" > "$output/subkey-fingerprint"
+printf 'Created signer exports under %s. Verify the public update and offline backup before importing the subkey into the signing environment.\n' "$output"

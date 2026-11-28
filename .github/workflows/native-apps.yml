@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/native-apps.yml
       - packaging/native-apps/**
+      - tools/package_elf_deps.py
 permissions:
   contents: read
 jobs:

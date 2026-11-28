@@ -171,3 +171,31 @@ and `enzimos-dictation` from the
 [Dictation checkout](https://github.com/enz1m/enzimos-dictation). Both directories
 provide a PKGBUILD. Include the package receipts in the system and add-on
 repository inputs.
+
+### Build-time ELF dependencies
+
+The native-app and host-service jobs generate dependencies from the staged ELF
+files and recheck the finished archives. Use the same tool for other package
+builders:
+
+```sh
+tools/package_elf_deps.py generate STAGING_TREE
+tools/package_elf_deps.py check OUTPUT/*.pkg.tar.zst
+```
+
+Run these commands in the Arch build environment. Each external `DT_NEEDED`
+entry requires an advertised, versioned SONAME dependency. If the owning
+package exports no such provide, the tool uses the exact installed owner
+version. This makes upgrades of such providers require new builds even when
+their ABI stays stable. Same-archive libraries qualify when the consumer can
+find them in its recorded loader search path or the standard library directory.
+Keep ordinary dependencies for runtime tools, plugins and libraries loaded
+through `dlopen`.
+
+To check packages against an intended distribution, pass repeatable
+`--target-db` arguments before the subcommand, in Pacman repository priority
+order. A fallback exact owner must also exist in those databases. Use
+`check --audit` for tab-delimited filename, package, installed ELF path,
+NEEDED, ELF class, dependency and result. Check package-level availability
+with `tools/check-sonames --exact-packages --json`. Pass higher-priority
+repositories with `--before` when checking the lower-priority enzimOS repo.

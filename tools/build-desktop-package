@@ -25,10 +25,10 @@ import json
 import shutil
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 from desktop_companion import verify_xwayland
+from package_elf_deps import check_package, mapped, requirements
 
 DEFAULT_BUILD_TOOLS = Path(__file__).resolve().parent.parent.parent.parent / 'tools'
 
@@ -36,8 +36,6 @@ DEFAULT_BUILD_TOOLS = Path(__file__).resolve().parent.parent.parent.parent / 'to
 EXCLUDED_COMPONENTS = {'greeter'}
 # Tools only the left-out components use.
 EXCLUDED_TOOLS = {'greetd'}
-# Test frameworks an older compositor build linked; never loaded at runtime.
-TEST_ONLY = ('libgtest.so', 'libgmock.so')
 # Libraries whose version changes with every release while their Arch
 # packages declare no soname to depend on (abseil, glslang, SPIRV-Tools): the
 # package carries the build's copies in the compositor's private library
@@ -56,14 +54,6 @@ SETTINGS_ACTIVATION_FILES = {
 def owner(path):
     out = subprocess.run(['pacman', '-Qqo', path], capture_output=True, text=True)
     return out.stdout.strip() if out.returncode == 0 else None
-
-
-def library_owner(soname):
-    for directory in ('/usr/lib', '/usr/lib64'):
-        candidate = Path(directory) / soname
-        if candidate.exists():
-            return owner(str(candidate))
-    return None
 
 
 def needed(path):
@@ -87,50 +77,9 @@ def bundle(sonames):
     return found
 
 
-def provided_soname(package, soname):
-    """The `libfoo.so=VERSION-64` entry `package` provides for `soname`, if any.
-    Depending on it, rather than on the package, makes pacman refuse an
-    upgrade that would replace the library version the desktop links."""
-    base, _, version = soname.partition('.so.')
-    if not version:
-        return None
-    out = subprocess.run(['pacman', '-Qi', package], capture_output=True, text=True).stdout
-    provides = next((line.split(':', 1)[1].split() for line in out.splitlines() if line.startswith('Provides')), [])
-    wanted = f'{base}.so={version}-64'
-    return wanted if wanted in provides else None
-
-
-def target_sonames(databases):
-    sonames = {}
-    for database in databases:
-        with tarfile.open(database) as archive:
-            for member in archive:
-                if not member.isfile() or not member.name.endswith('/desc'):
-                    continue
-                records = archive.extractfile(member).read().decode().split('\n\n')
-                provides = next((record.splitlines()[1:] for record in records
-                                 if record.startswith('%PROVIDES%\n')), ())
-                for provide in provides:
-                    library, separator, version = provide.partition('=')
-                    if separator and library.endswith('.so') and version.endswith('-64'):
-                        sonames[f'{library}.{version[:-3]}'] = provide
-    return sonames
-
-
-def dependencies(manifest, private, target_databases=()):
+def tool_dependencies(manifest):
     needs = manifest.get('runtime_dependencies', {})
     packages, missing = set(), []
-    target_providers = target_sonames(target_databases)
-    for soname in needs.get('shared_libraries', []):
-        if soname in private or soname.startswith(TEST_ONLY):
-            continue
-        name = library_owner(soname)
-        if name:
-            packages.add(provided_soname(name, soname) or name)
-        elif soname in target_providers:
-            packages.add(target_providers[soname])
-        else:
-            missing.append(soname)
     for tool in (t for t in needs.get('tools', []) if t not in EXCLUDED_TOOLS):
         found = shutil.which(tool)
         name = owner(found) if found else None
@@ -148,7 +97,7 @@ ExecStart=/usr/bin/greetd --config /etc/greetd/enzui.toml
 """
 
 
-def build_greeter(export, manifest, output, release, package):
+def build_greeter(export, manifest, output, release, package, target_databases):
     files = []
     for row in manifest['files']:
         if row.get('component') != 'greeter':
@@ -162,7 +111,8 @@ def build_greeter(export, manifest, output, release, package):
     output.parent.mkdir(parents=True, exist_ok=True)
     dropin.write_text(GREETD_DROPIN)
     files.append((dropin, 'usr/lib/systemd/system/greetd.service.d/enzui.conf', 0o644))
-    row = package(output, 'enzimos-greeter', files, ['enzui-desktop', 'greetd'], [],
+    depends = sorted({'enzui-desktop', 'greetd', *requirements(*mapped(files, []), target_databases)})
+    row = package(output, 'enzimos-greeter', files, depends, [],
                   description='The enzimOS login screen for greetd', release=release,
                   license_identifiers=('MIT',), backups=('etc/greetd/enzui.toml',))
     (output / 'build.json').write_text(json.dumps({'status': 'PASS-enzimos-greeter-package-built', **row}, indent=2) + '\n')
@@ -186,7 +136,7 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
         raise SystemExit('expected a schema 1 desktop export from a clean source tree')
     verify_export(export, manifest)
     xwayland = verify_xwayland(export, manifest)
-    files, links, private = [], [], set()
+    files, links = [], []
     for row in manifest['files']:
         if row.get('component') in EXCLUDED_COMPONENTS:
             continue
@@ -195,8 +145,6 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
             links.append((rel, row['target']))
         else:
             files.append((export / rel, rel, int(row['mode'], 8)))
-        if row['path'].startswith(PRIVATE_PREFIX):
-            private.add(Path(row['path']).name)
     packaged_modes = {rel: mode for _, rel, mode in files}
     missing_settings = sorted(path for path, mode in SETTINGS_ACTIVATION_FILES.items()
                               if packaged_modes.get(path) != mode)
@@ -210,8 +158,8 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     carried = bundle(manifest.get('runtime_dependencies', {}).get('shared_libraries', []))
     for soname, source in sorted(carried.items()):
         files.append((source, PRIVATE_PREFIX.lstrip('/') + 'prefix/lib/' + soname, 0o755))
-        private.add(soname)
-    depends, missing = dependencies(manifest, private, target_databases)
+    depends, missing = tool_dependencies(manifest)
+    depends.extend(requirements(*mapped(files, links), target_databases))
     # Portal backends and desktop utilities are discovered at runtime.
     # Arch's xdg-desktop-portal-hyprland serves the portals enzUI's own do not
     # (screenshots, screen casting, global shortcuts) through enz-hyprland.
@@ -238,7 +186,10 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
               'xwayland': xwayland, 'bundled_libraries': sorted(carried),
               'excluded_components': sorted(EXCLUDED_COMPONENTS), **row}
     (output / 'enzui-desktop/build.json').write_text(json.dumps(report, indent=2) + '\n')
-    report['greeter'] = build_greeter(export, manifest, output / 'enzimos-greeter', release, package)
+    report['greeter'] = build_greeter(export, manifest, output / 'enzimos-greeter', release, package, target_databases)
+    for path in (report['package'], report['greeter']['package']):
+        if not check_package(Path(path), target_databases):
+            raise SystemExit(f'{path}: packaged ELF dependencies differ')
     return report
 
 
