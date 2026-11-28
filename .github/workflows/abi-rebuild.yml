@@ -17,7 +17,6 @@ jobs:
       key: ${{ steps.plan.outputs.key }}
       mirror: ${{ steps.plan.outputs.mirror }}
       matrix: ${{ steps.plan.outputs.matrix }}
-      operator: ${{ steps.plan.outputs.operator }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -59,9 +58,16 @@ jobs:
             printf 'key=%s\n' "$(jq -r '.key' "$directory/plan.json")"
             printf 'mirror=%s\n' "$mirror"
             printf 'matrix=%s\n' "$(cat "$directory/matrix.json")"
-            printf 'operator=%s\n' "$(jq -c '.release_workstation' "$directory/plan.json")"
+            printf 'affected=%s\n' "$(jq '.artifacts | length > 0' "$directory/plan.json")"
           } >>"$GITHUB_OUTPUT"
+          if jq -e '.release_workstation | length > 0' "$directory/plan.json" >/dev/null; then
+            {
+              printf '### Packages routed to the release workstation\n\n'
+              jq -r '.release_workstation[] | "- `\(.)`"' "$directory/plan.json"
+            } >>"$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.affected == 'true'
         with:
           name: abi-plan
           path: ${{ runner.temp }}/abi-plan
