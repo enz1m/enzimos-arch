@@ -1,28 +1,51 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-llama-cpu
 pkgver=0.1.1
-pkgrel=3
+pkgrel=4
 pkgdesc='enzimOS CPU runtime for on-device text generation'
 arch=('x86_64')
 url='https://github.com/ggml-org/llama.cpp'
 license=('MIT')
 depends=('libgcc_s.so' 'libstdc++.so' 'libgomp.so' 'libcrypto.so' 'libssl.so' 'zlib' 'brotli' 'zstd')
-makedepends=('git' 'cmake' 'ninja' 'pkgconf')
+makedepends=('git' 'cmake' 'ninja' 'pkgconf' 'binutils')
 options=('!debug' '!lto')
 _commit=08c252e221759e0f69e80f0450b295c92d2344e1
-source=("llama.cpp::git+${url}.git#commit=${_commit}")
-sha256sums=('SKIP')
+source=("llama.cpp::git+${url}.git#commit=${_commit}"
+        'backend-search-path.patch')
+sha256sums=('SKIP'
+            '3bfb643758d1395e720df22dfd6905c1d99b3fd6075e9ae29e03408eb68cc6ed')
+
+prepare() {
+    git -C "$srcdir/llama.cpp" apply --whitespace=error "$srcdir/backend-search-path.patch"
+}
 
 build() {
     test "$(git -C "$srcdir/llama.cpp" rev-parse HEAD)" = "$_commit"
+    # Shared libraries and the dispatch probes must run before the CPU is selected.
+    export CFLAGS="$CFLAGS -march=x86-64" CXXFLAGS="$CXXFLAGS -march=x86-64"
     cmake -S "$srcdir/llama.cpp" -B "$srcdir/llama-build" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX512=OFF \
-        -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON \
+        -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DGGML_NATIVE=OFF \
+        -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON \
         -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
         -DGGML_VULKAN=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
         -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_UI=OFF \
         -DLLAMA_USE_PREBUILT_UI=OFF
     cmake --build "$srcdir/llama-build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}" --target llama-server
+
+    local bin="$srcdir/llama-build/bin"
+    if ! LC_ALL=C objdump -d --no-show-raw-insn "$bin/libggml-cpu-haswell.so" |
+        awk '$2 == "vpmaddubsw" && /%ymm/ { avx2 = 1 }
+             $2 ~ /^vfmadd/ { fma = 1 }
+             END { exit !(avx2 && fma) }'; then
+        error 'The Haswell backend is missing AVX2 or FMA kernels'
+        return 1
+    fi
+    if ! LC_ALL=C objdump -d --no-show-raw-insn "$bin/libggml-cpu-x64.so" |
+        awk '$1 ~ /^[[:xdigit:]]+:$/ { seen = 1; if ($2 ~ /^v[a-z]/) avx = 1 }
+             END { exit !(seen && !avx) }'; then
+        error 'The x64 backend is missing or contains AVX instructions'
+        return 1
+    fi
 }
 
 package() {
