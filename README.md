@@ -214,7 +214,7 @@ receipt to `build-os-repo --reports` and include the installer supporting
 `desktop_package` in the same release. The managed runtime conflicts with the
 Arch add-on `enzui-desktop` because both packages supply the same session.
 
-### Adopt the desktop from ISO #5 or #6
+### Adopt the desktop from ISO #5, #6, or #7
 
 Verify the published ISO checksum and extract
 `/enzimos/desktop-preview.tar.zst` with xorriso. Obtain the new desktop
