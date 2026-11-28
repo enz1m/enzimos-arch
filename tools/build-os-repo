@@ -3,17 +3,15 @@
 """Add the signed `enzimos-os` system repository to a Pacman snapshot.
 
     build-os-repo --reports PATH [--reports PATH ...]
-                  (--desktop-stage DIR --runtime-layout DIR | --use-packaged-data)
+                  (--runtime-layout DIR | --use-packaged-data)
                   --release N --signer GNUPGHOME
                   [--passphrase-file FILE] --output OUT
 
 The system repository holds what the enzimOS installation media need beyond
 the `enzimos` add-on repository: the installer, recovery and update runtimes,
 system policy, replacement services (greetd, keyring, portal), the local AI
-packages, and two data packages for the media builder:
-
-  enzimos-iso-desktop         the staged live and installed desktop tree
-  enzimos-iso-runtime-layout  the live installer files and runtime layouts
+packages, the installed desktop runtime, and enzimos-iso-runtime-layout
+for the live installer files and runtime layouts.
 
 A first delivery larger than the 2 GiB release asset limit is staged: publish
 with `--exclude enzimos-recovery-env`, then again without it; the second
@@ -38,15 +36,13 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-from desktop_companion import verify_stage_xwayland
-
 from package_elf_deps import check_package
 
 FINGERPRINT = '66CEB56F3018F39D2491A3B24C558611AFC55399'
 PUBLISHED = 'https://packages.enzim.dev/enzimos/x86_64/'
 DATABASES = ('enzimos.db', 'enzimos.files')
 SYSTEM = {
-    'enzimos-native-policy', 'enzimos-system-backend', 'enzimos-update-client',
+    'enzimos-desktop-runtime', 'enzimos-native-policy', 'enzimos-system-backend', 'enzimos-update-client',
     'enzimos-archive-keyring',
     'enzimos-rust-packages', 'enzimos-rust-installer', 'enzimos-rust-remote-access',
     'enzimos-rust-updates', 'enzimos-rust-recovery-ui',
@@ -62,7 +58,7 @@ ADD_ONS = {
     'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store', 'enzimos-task-manager',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
 }
-DATA = {'enzimos-iso-desktop': 'desktop', 'enzimos-iso-runtime-layout': 'runtime-layout'}
+DATA = {'enzimos-iso-runtime-layout': 'runtime-layout'}
 PREFIX = 'usr/share/enzimos-iso'
 
 
@@ -151,8 +147,6 @@ def collect(report_dirs, published, excluded=frozenset(), data_release=None):
 
 def data_package(name, source, release, output):
     """A data package holding SOURCE under /usr/share/enzimos-iso/<kind>."""
-    if name == 'enzimos-iso-desktop':
-        verify_stage_xwayland(source)
     with tempfile.TemporaryDirectory(prefix='enzimos-iso-package-') as temporary:
         root = Path(temporary)
         target = root / PREFIX / DATA[name]
@@ -194,12 +188,12 @@ def fetch_published(output, env):
 def build(args):
     if args.output.exists():
         raise SystemExit('choose a new output directory')
-    stages = {'enzimos-iso-desktop': args.desktop_stage, 'enzimos-iso-runtime-layout': args.runtime_layout}
+    stages = {'enzimos-iso-runtime-layout': args.runtime_layout}
     if args.use_packaged_data:
         if any(stages.values()) or set(args.exclude) & DATA.keys():
             raise SystemExit('use packaged data without stage directories or data package exclusions')
     elif not all(stages.values()):
-        raise SystemExit('provide both stage directories or use packaged data')
+        raise SystemExit('provide the runtime layout directory or use packaged data')
     env = dict(os.environ, GNUPGHOME=str(args.signer.resolve()))
     sign = ['gpg', '--batch', '--yes', '--local-user', FINGERPRINT]
     if args.passphrase_file:
@@ -213,7 +207,7 @@ def build(args):
         packages[name] = args.output / source.name
     if not args.use_packaged_data:
         for name, source in stages.items():
-            if not (source / ('usr' if name == 'enzimos-iso-desktop' else 'enzimos-installer/live')).is_dir():
+            if not (source / 'enzimos-installer/live').is_dir():
                 raise SystemExit(f'{source} is not a {DATA[name]} tree')
             packages[name] = data_package(name, source.resolve(strict=True), args.release, args.output)
     for path in packages.values():
@@ -234,10 +228,9 @@ def build(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--reports', type=Path, action='append', required=True)
-    parser.add_argument('--desktop-stage', type=Path)
     parser.add_argument('--runtime-layout', type=Path)
     parser.add_argument('--use-packaged-data', action='store_true',
-                        help='take both media data packages from the verified build reports')
+                        help='take the runtime layout package from the verified build reports')
     parser.add_argument('--release', type=int, required=True)
     parser.add_argument('--signer', type=Path, required=True)
     parser.add_argument('--passphrase-file', type=Path)

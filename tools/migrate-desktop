@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Adopt untouched ISO 5/6 desktop files into the system desktop package."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import tarfile
+
+LEGACY = {
+    '5b6a5e0a2b3565fededee52ad249c776eb7c460424a88d578488033b97df3a35': 'ISO #5',
+    '134db8acb1fdd150fb3bb2c9ab44d322b11a75b34d730f44b8803453c517311a': 'ISO #6',
+}
+NAME = 'enzimos-desktop-runtime'
+LITERAL = re.compile(r'[A-Za-z0-9_./+@ -]+')
+
+
+def digest(stream):
+    return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def inventory(archive):
+    result = {}
+    with tarfile.open(fileobj=archive, mode='r|zst') as tar:
+        for member in tar:
+            path = Path(member.name.removeprefix('./'))
+            if member.isdir() or path.as_posix() in {'.PKGINFO', '.MTREE', '.BUILDINFO'}:
+                continue
+            if (path.is_absolute() or '..' in path.parts or not path.parts
+                    or path.parts[0] not in {'etc', 'usr'} or path in result):
+                raise ValueError(f'unsafe or duplicate archive member {path}')
+            if member.issym():
+                result[path] = ('link', member.linkname)
+            elif member.isfile():
+                result[path] = ('file', member.mode, digest(tar.extractfile(member)))
+            else:
+                raise ValueError(f'unsupported archive member {path}')
+    return result
+
+
+def observe(path):
+    if path.parent.resolve() != path.parent:
+        raise ValueError(f'noncanonical parent of {path}')
+    try:
+        status = path.lstat()
+    except FileNotFoundError:
+        return None
+    if status.st_uid != 0 or status.st_nlink != 1:
+        raise ValueError(f'unexpected owner or link count for {path}')
+    if stat.S_ISLNK(status.st_mode):
+        return ('link', os.readlink(path))
+    if not stat.S_ISREG(status.st_mode):
+        raise ValueError(f'unexpected file type at {path}')
+    with path.open('rb') as stream:
+        return ('file', stat.S_IMODE(status.st_mode), digest(stream))
+
+
+def migration(legacy, incoming, owners):
+    overwrite, obsolete, changed, conflicts = [], [], [], []
+    for path in sorted(legacy.keys() | incoming.keys()):
+        installed = Path('/') / path
+        owner = owners.get(installed)
+        if owner:
+            if path in incoming and owner != NAME:
+                conflicts.append(str(installed))
+            continue
+        actual = observe(installed)
+        if actual is None:
+            continue
+        if actual != legacy.get(path):
+            changed.append(str(installed))
+            continue
+        if path in incoming:
+            if not LITERAL.fullmatch(path.as_posix()):
+                raise ValueError(f'cannot express {path} as an exact pacman overwrite')
+            overwrite.append(path)
+        else:
+            obsolete.append(path)
+    return overwrite, obsolete, changed, conflicts
+
+
+def main(args):
+    with args.legacy.open('rb') as archive:
+        release = LEGACY.get(digest(archive))
+        if not release:
+            raise ValueError('legacy archive SHA-256 does not match ISO #5 or #6')
+        archive.seek(0)
+        legacy = inventory(archive)
+    package = args.package.resolve(strict=True)
+    observed = subprocess.check_output(['pacman', '-Qp', '--', package], text=True).split()
+    if len(observed) != 2 or observed[0] != NAME or not re.fullmatch(r'0\.1\.0-[1-9][0-9]{0,3}', observed[1]):
+        raise ValueError('unexpected desktop package identity')
+    with package.open('rb') as archive:
+        incoming = inventory(archive)
+    lines = subprocess.check_output(['pacman', '-Ql'], text=True).splitlines()
+    owners = {Path(path): name for line in lines for name, _, path in [line.partition(' ')]
+              if path and not path.endswith('/')}
+    overwrite, obsolete, changed, conflicts = migration(legacy, incoming, owners)
+    blocked = conflicts + [path for path in changed if Path(path[1:]) in incoming]
+    print(json.dumps({
+        'source': release, 'package': observed,
+        'overwrite': [str(path) for path in overwrite],
+        'retire': [str(path) for path in obsolete],
+        'retained_changed_files': changed, 'blocking_paths': blocked,
+    }, indent=2), flush=True)
+    if blocked or not args.apply:
+        return 1 if blocked else 0
+    if os.geteuid() != 0:
+        raise ValueError('applying the migration requires root in the offline generation')
+    if NAME in owners.values():
+        version = subprocess.check_output(['pacman', '-Q', NAME], text=True).split()[1]
+        if int(subprocess.check_output(['vercmp', observed[1], version], text=True)) < 0:
+            raise ValueError('refusing to downgrade the installed desktop')
+    flags = [flag for path in overwrite for flag in ('--overwrite', str(path))]
+    subprocess.run(['pacman', '-U', '--needed', *flags, '--', package], check=True)
+    for path in obsolete:
+        installed = Path('/') / path
+        if observe(installed) != legacy[path]:
+            raise ValueError(f'legacy file changed during migration: {installed}')
+        installed.unlink()
+    for path in incoming:
+        owner = subprocess.check_output(['pacman', '-Qqo', '--', Path('/') / path], text=True).strip()
+        if owner != NAME:
+            raise ValueError(f'missing desktop package ownership for {path}')
+    return 0
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('legacy', type=Path, help='desktop-preview.tar.zst extracted from the original ISO')
+    parser.add_argument('package', type=Path, help='signed desktop runtime package')
+    parser.add_argument('--apply', action='store_true',
+                        help='apply in an isolated, quiescent generation with rollback')
+    try:
+        raise SystemExit(main(parser.parse_args()))
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error))
