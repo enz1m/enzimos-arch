@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+output=$(realpath -m -- "$1")
+mirror=$2
+work=$(mktemp -d)
+trap 'find "$work" -depth -delete' EXIT
+mkdir -p "$work/db/local" "$output"
+{
+    printf '[options]\nArchitecture = x86_64\nSigLevel = Required TrustedOnly DatabaseOptional\n'
+    for repo in core extra multilib; do
+        printf '[%s]\nServer = %s/%s/os/x86_64\n' "$repo" "$mirror" "$repo"
+    done
+} >"$work/pacman.conf"
+pacman --config "$work/pacman.conf" --dbpath "$work/db" -Sy
+for repo in core extra multilib; do
+    install -m 644 "$work/db/sync/$repo.db" "$output/$repo.db"
+done

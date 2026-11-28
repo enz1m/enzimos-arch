@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Find affected packages and expand the rebuild set through reverse dependencies."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+
+
+def records(path):
+    result = {}
+    with tarfile.open(path) as database:
+        for item in database:
+            if not item.isfile() or not item.name.endswith('/desc'):
+                continue
+            text = database.extractfile(item).read().decode()
+            fields = {row.splitlines()[0]: row.splitlines()[1:] for row in text.strip().split('\n\n')}
+            name, = fields['%NAME%']
+            version, = fields['%VERSION%']
+            depends = fields.get('%DEPENDS%', [])
+            provides = fields.get('%PROVIDES%', [])
+            result[name] = {'package': name, 'version': version, 'depends': depends, 'provides': provides}
+    return result
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def relation_name(relation):
+    return re.split(r'[<>=]', relation, maxsplit=1)[0]
+
+
+def affected(repo, lower, upper=()):
+    command = [str(Path(__file__).with_name('check-sonames')), '--exact-packages', '--json']
+    for database in upper:
+        command.extend(['--before', database])
+    result = subprocess.run([*command, repo, *lower], capture_output=True, text=True)
+    if result.returncode not in (0, 1) or result.stderr:
+        raise RuntimeError(result.stderr or 'SONAME checker failed')
+    marked = json.loads(result.stdout)
+    if bool(marked) != bool(result.returncode):
+        raise RuntimeError('SONAME checker exit status disagrees with its result')
+    return marked
+
+
+def closure(stack, missing):
+    selected = {row['package'] for row in missing}
+    changed = True
+    while changed:
+        provides = selected | {
+            relation_name(dependency) for package in selected for dependency in stack[package]['provides']
+        }
+        expanded = {name for name, row in stack.items() if name not in selected
+                    and any(relation_name(dep) in provides for dep in row['depends'])}
+        selected.update(expanded)
+        changed = bool(expanded)
+    return [{'package': name, 'version': stack[name]['version']} for name in sorted(selected)]
+
+
+def plan(addon, system, arch, routes):
+    addon_packages = records(addon)
+    system_packages = records(system)
+    managed = system_packages | {name: record for name, record in addon_packages.items()
+                                 if name not in system_packages}
+    plain_missing = affected(addon, arch)
+    managed_missing = affected(system, [addon, *arch]) + affected(addon, arch, [system])
+    plain = closure(addon_packages, plain_missing)
+    installed = closure(managed, managed_missing)
+    builds = {}
+    for row in plain + installed:
+        builds[(row['package'], row['version'])] = row
+    inputs = {db.name: digest(db) for db in arch}
+    key = hashlib.sha256(json.dumps([inputs, sorted(builds)], sort_keys=True).encode()).hexdigest()
+    return {
+        'key': key, 'arch': inputs, 'plain_missing': plain_missing, 'managed_missing': managed_missing,
+        'plain': plain, 'managed': installed, 'artifacts': list(builds.values()),
+        'native_apps': sorted({name for name, _ in builds if routes.get(name) == 'native-apps'}),
+        'host_services': sorted({name for name, _ in builds if routes.get(name) == 'host-services'}),
+        'release_workstation': sorted({name for name, _ in builds if routes.get(name) not in
+                                       ('native-apps', 'host-services')}),
+    }
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path)
+    args = parser.parse_args()
+    base = args.directory
+    route_path = Path(__file__).resolve().parents[1] / 'packaging/abi-rebuild.json'
+    routes = json.loads(route_path.read_text())
+    print(json.dumps(plan(base/'enzimos.db', base/'enzimos-os.db',
+                          [base/(name + '.db') for name in ('core', 'extra', 'multilib')],
+                          routes), indent=2, sort_keys=True))

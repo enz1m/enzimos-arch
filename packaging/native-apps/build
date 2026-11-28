@@ -45,7 +45,11 @@ case "$app" in
 esac
 
 if [[ $1 == install-deps ]]; then
-    pacman -Syu --noconfirm --needed git jq python rustup desktop-file-utils binutils zstd "${build_dependencies[@]}"
+    sync=(-Syu)
+    if [[ ${ENZIMOS_FIXED_SYNC_DB:-0} == 1 ]]; then
+        sync=(-Su)
+    fi
+    pacman "${sync[@]}" --noconfirm --needed git jq python rustup desktop-file-utils binutils zstd "${build_dependencies[@]}"
     exit
 fi
 [[ $EUID != 0 ]]
