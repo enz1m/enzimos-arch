@@ -26,9 +26,9 @@ SOURCE_DATE_EPOCH=$(cat "$recipe_dir/source-date-epoch")
 base="$HOME/native-recipe"
 mkdir -p "$base"
 cd "$base"
-recipe="$recipe_dir/PKGBUILD"
+if [[ $1 == prepare ]]; then cp -a "$recipe_dir/recipe-source/." "$base/"; fi
+recipe="$recipe_dir/recipe-source/PKGBUILD"
 if [[ $package == enzimos-streaming-speech ]]; then
-    if [[ $1 == prepare ]]; then cp -a "$recipe_dir/recipe-source/." "$base/"; fi
     recipe="$recipe_dir/recipe-source/streaming-speech/PKGBUILD"
     cd streaming-speech
 fi
@@ -48,7 +48,9 @@ bsdtar -xf "$archive" -C "$base"
 case "$package" in
     enzimos-llama-cpu)
         cpu="$base/usr/lib/enzimos-inference/cpu"
-        objdump -d "$cpu/libggml-cpu.so" | awk '/ymm[0-9]/ {found=1} END {exit !found}'
+        avx_library="$cpu/libggml-cpu.so"
+        if [[ -f "$cpu/libggml-cpu-haswell.so" ]]; then avx_library="$cpu/libggml-cpu-haswell.so"; fi
+        objdump -d "$avx_library" | awk '/ymm[0-9]/ {found=1} END {exit !found}'
         "$cpu/llama-server" --version
         ;;
     enzimos-sherpa-onnx-cpu)

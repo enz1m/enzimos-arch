@@ -34,6 +34,7 @@ if [[ $family == native-recipes ]]; then
     recipe=$(jq -er --arg package "$package" '.[$package].recipe' "$inputs/sources.json")
     [[ $recipe =~ ^[a-z0-9-]+$ ]]
     checkout=$base
+    mkdir "$inputs/recipe-source"
     repo=$(jq -r --arg package "$package" '.[$package].repo // ""' "$inputs/sources.json")
     if [[ -n $repo ]]; then
         commit=$(jq -er --arg package "$package" '.[$package].commit' "$inputs/sources.json")
@@ -45,10 +46,9 @@ if [[ $family == native-recipes ]]; then
             "https://github.com/enz1m/$repo.git" "$commit"
         [[ $(git -C "$checkout" rev-parse FETCH_HEAD) == "$commit" ]]
         git -C "$checkout" checkout --detach --quiet "$commit"
-        mkdir "$inputs/recipe-source"
         git -C "$checkout" archive HEAD LICENSE "$recipe" | tar -x -C "$inputs/recipe-source"
     else
-        cp "$base/packaging/$recipe/PKGBUILD" "$inputs/PKGBUILD"
+        git -C "$base" archive "HEAD:packaging/$recipe" | tar -x -C "$inputs/recipe-source"
     fi
     git -C "$checkout" rev-parse HEAD >"$inputs/source-revision"
     git -C "$checkout" show -s --format=%ct HEAD >"$inputs/source-date-epoch"
