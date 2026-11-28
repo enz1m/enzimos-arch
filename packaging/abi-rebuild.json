@@ -15,7 +15,7 @@
   "enzimos-inference-service": "release-workstation",
   "enzimos-keyring": "release-workstation",
   "enzimos-llama-cpu": "native-recipes",
-  "enzimos-llama-vulkan": "release-workstation",
+  "enzimos-llama-vulkan": "native-recipes",
   "enzimos-mount": "release-workstation",
   "enzimos-music": "native-apps",
   "enzimos-native-policy": "release-workstation",

@@ -6,6 +6,7 @@ package=$2
 recipe_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 case "$package" in
     enzimos-llama-cpu) build_dependencies=(pkgconf openssl) ;;
+    enzimos-llama-vulkan) build_dependencies=(pkgconf openssl shaderc spirv-headers spirv-tools vulkan-headers vulkan-swrast) ;;
     enzimos-sherpa-onnx-cpu) build_dependencies=(onnxruntime-cpu patchelf) ;;
     enzimos-streaming-speech) build_dependencies=(onnxruntime-cpu patchelf pkgconf systemd) ;;
     enzimos-whisper-cpu) build_dependencies=() ;;
@@ -52,6 +53,13 @@ case "$package" in
         if [[ -f "$cpu/libggml-cpu-haswell.so" ]]; then avx_library="$cpu/libggml-cpu-haswell.so"; fi
         objdump -d "$avx_library" | awk '/ymm[0-9]/ {found=1} END {exit !found}'
         "$cpu/llama-server" --version
+        ;;
+    enzimos-llama-vulkan)
+        vulkan="$base/usr/lib/enzimos-inference/vulkan"
+        icd=$(pacman -Qlq vulkan-swrast | sed -n '\@/icd.d/lvp_icd.*\.json$@p')
+        [[ -f $icd ]]
+        env VK_DRIVER_FILES="$icd" GGML_VK_VISIBLE_DEVICES=0 "$vulkan/llama-server" --list-devices >devices.log 2>&1
+        grep -Fqi 'llvmpipe' devices.log
         ;;
     enzimos-sherpa-onnx-cpu)
         cli="$base/usr/lib/enzimos-inference/speech-onnx/sherpa-onnx-offline"

@@ -1,5 +1,6 @@
 {
   "enzimos-llama-cpu": {"recipe": "llama-cpu", "version": "0.1.1", "release": 3},
+  "enzimos-llama-vulkan": {"recipe": "llama-vulkan", "version": "0.1.0", "release": 2},
   "enzimos-sherpa-onnx-cpu": {"recipe": "sherpa-onnx-cpu", "version": "1.13.8", "release": 2},
   "enzimos-streaming-speech": {
     "recipe": "streaming-speech",
