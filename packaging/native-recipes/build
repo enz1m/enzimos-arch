@@ -78,7 +78,7 @@ case "$package" in
         result=0
         "$worker" >help.log 2>&1 || result=$?
         [[ $result == 2 ]]
-        grep -Fxq 'usage: enzimos-streaming-speech SOCKET_PATH' help.log
+        grep -Fxq 'usage: enzimos-streaming-speech SOCKET_PATH [VAD_MODEL]' help.log
         ;;
 esac
 sha=$(sha256sum "$archive" | cut -d ' ' -f 1)
