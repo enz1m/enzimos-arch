@@ -167,7 +167,7 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     # no Vulkan driver (a VM without 3D); hardware drivers still win.
     depends = sorted({*depends, 'xdg-desktop-portal', 'xdg-desktop-portal-hyprland',
                       'accountsservice', 'xdg-utils', 'polkit', 'udisks2', 'upower', 'vulkan-icd-loader', 'vulkan-swrast',
-                      'grim', 'hyprpicker', 'poppler', 'wl-clipboard', 'xkeyboard-config'})
+                      'grim', 'hyprpicker', 'poppler', 'python-pillow', 'wl-clipboard', 'xkeyboard-config'})
     if any(destination == 'usr/lib/systemd/user/enzui-microphone-cleanup.service'
            for _, destination, _ in files):
         depends = sorted({*depends, 'pipewire', 'wireplumber', 'noise-suppression-for-voice'})

@@ -34,7 +34,8 @@ ABSEIL_TEST_LIBRARIES = {
 RUNTIME = (
     'accountsservice', 'bash', 'dconf', 'dnsmasq', 'enzimos-greetd', 'enzimos-keyring',
     'grim', 'gsettings-desktop-schemas', 'hyprpicker', 'libbsd', 'libmd', 'libproxy', 'networkmanager', 'pipewire', 'plymouth', 'polkit', 'poppler',
-    'python', 'sound-theme-freedesktop', 'udisks2', 'util-linux', 'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',
+    'python', 'python-pillow', 'sound-theme-freedesktop', 'udisks2', 'util-linux',
+    'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',
     'xdg-desktop-portal-hyprland', 'xkeyboard-config', 'xorg-xkbcomp', 'xorg-xwayland',
 )
 

@@ -37,7 +37,7 @@ def verify_desktop_dependencies():
             "    output.mkdir(parents=True, exist_ok=True)\n"
             "    return {'package': name, 'depends': depends}\n")
         report = recipe["build"](export, work / "packages", 1, tools)
-        assert {"upower", "udisks2"} <= set(report["depends"]), report
+        assert {"upower", "udisks2", "python-pillow"} <= set(report["depends"]), report
 
         missing = "usr/share/enzui/agent-apps/dev.enzui.Settings.json"
         manifest.write_text(json.dumps({
@@ -53,7 +53,9 @@ def verify_desktop_dependencies():
 
 def verify_managed_receipts():
     tools = Path(__file__).resolve().parent.parent / "tools"
-    update_receipts = runpy.run_path(str(tools / "build-managed-desktop"))["update_receipts"]
+    recipe = runpy.run_path(str(tools / "build-managed-desktop"))
+    assert {"python", "python-pillow"} <= set(recipe["RUNTIME"])
+    update_receipts = recipe["update_receipts"]
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         session_name = "usr/bin/enzui-session"
