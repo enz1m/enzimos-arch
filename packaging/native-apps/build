@@ -113,7 +113,9 @@ id="io.github.enzui.$entry"
 sed -E "s@^(Exec|TryExec)=$binary( |$)@\1=$executable\2@" "assets/$id.desktop" > "$assembly/$id.desktop"
 desktop-file-validate "$assembly/$id.desktop"
 copy "$assembly/$id.desktop" "usr/share/applications/$id.desktop" 0644
-copy "assets/$id.metainfo.xml" "usr/share/metainfo/$id.metainfo.xml" 0644
+metainfo="assets/$id.metainfo.xml"
+if [[ $app == enzimos-music ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
+copy "$metainfo" "usr/share/metainfo/$id.metainfo.xml" 0644
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644
 copy LICENSE "usr/share/licenses/$app/LICENSE" 0644
 copy README.md "usr/share/doc/$app/README.md" 0644

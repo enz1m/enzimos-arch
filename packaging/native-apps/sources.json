@@ -1,43 +1,43 @@
 {
   "enzimos-files": {
     "repo": "files",
-    "commit": "d0154b1814f52be73da61510230d5b83654de89a",
-    "version": "0.1.4",
+    "commit": "db0915b0d121df594e216c4de4e2ec77717f1dcb",
+    "version": "0.1.7",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-terminal": {
     "repo": "terminal",
-    "commit": "8aab33ce037019f3a37f5dec4f4240e1e6bdf8fd",
-    "version": "0.1.4",
+    "commit": "f91fd302c039e2b159a5cbaca947b3f5d223eb07",
+    "version": "0.1.6",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-store": {
     "repo": "store",
-    "commit": "6c5459f40435d94ac3e61cdb0f7ac9e65a0838e4",
-    "version": "0.1.4",
+    "commit": "cfe2864eaf1a509f31d4a147e1b3c8c012e35062",
+    "version": "0.1.7",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-text": {
     "repo": "text",
-    "commit": "ef0cf211c3eac962939f3663c9033575e3cb910f",
-    "version": "0.1.4",
+    "commit": "fb354096bc46d5874eeb12243e4df67c5226ee5f",
+    "version": "0.1.7",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-task-manager": {
     "repo": "task-manager",
-    "commit": "f611c677e780b5892999f2337d7aef4d18178097",
-    "version": "0.1.4",
+    "commit": "2d82bec703045b53575e2613b1a3e090ab58b36b",
+    "version": "0.1.6",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-music": {
     "repo": "music",
-    "commit": "6cb4a724fc4641cf7ef5eb31287865da059eda73",
-    "version": "0.2.3",
+    "commit": "25902aa5d4ca81ebe7c70c7ca2415ee9f8460635",
+    "version": "0.2.4",
     "release": 1,
     "rust": "1.99.1"
   }
