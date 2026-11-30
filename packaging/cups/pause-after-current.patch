@@ -1,0 +1,138 @@
+--- a/scheduler/printers.h
++++ b/scheduler/printers.h
+@@ -72,6 +72,7 @@
+   int		temporary;		/* Temporary queue? */
+   int		use;			/* Use count */
+   int		accepting;		/* Accepting jobs? */
++  int		pause_after_current;	/* Stop when the assigned job ends */
+   int		holding_new_jobs;	/* Holding new jobs for printing? */
+   int		in_implicit_class;	/* In an implicit class? */
+   ipp_pstate_t	state;			/* Printer state */
+--- a/scheduler/printers.c
++++ b/scheduler/printers.c
+@@ -219,6 +219,7 @@
+ 		  IPP_OP_HOLD_JOB,
+ 		  IPP_OP_RELEASE_JOB,
+ 		  IPP_OP_PAUSE_PRINTER,
++		  IPP_OP_PAUSE_PRINTER_AFTER_CURRENT_JOB,
+ 		  IPP_OP_RESUME_PRINTER,
+ 		  IPP_OP_PURGE_JOBS,
+ 		  IPP_OP_SET_PRINTER_ATTRIBUTES,
+--- a/scheduler/ipp.c
++++ b/scheduler/ipp.c
+@@ -485,6 +485,7 @@
+ 		break;
+ 
+ 	    case IPP_OP_PAUSE_PRINTER :
++	    case IPP_OP_PAUSE_PRINTER_AFTER_CURRENT_JOB :
+ 		stop_printer(con, uri);
+ 		break;
+ 
+@@ -2878,7 +2879,17 @@
+                   "add_printer_state_reasons(%p[%d], %p[%s])",
+                   (void *)con, con->number, (void *)p, p->name);
+ 
+-  if (p->num_reasons == 0)
++  if (p->pause_after_current)
++  {
++    const char *reasons[sizeof(p->reasons) / sizeof(p->reasons[0]) + 1];
++    int i;
++    for (i = 0; i < p->num_reasons; i ++)
++      reasons[i] = p->reasons[i];
++    reasons[i] = "moving-to-paused";
++    ippAddStrings(con->response, IPP_TAG_PRINTER, IPP_TAG_KEYWORD,
++                  "printer-state-reasons", i + 1, NULL, reasons);
++  }
++  else if (p->num_reasons == 0)
+     ippAddString(con->response, IPP_TAG_PRINTER, IPP_TAG_KEYWORD,
+                  "printer-state-reasons", NULL, "none");
+   else
+@@ -11441,9 +11452,17 @@
+   * Start the printer...
+   */
+ 
+-  printer->state_message[0] = '\0';
+-
+-  cupsdStartPrinter(printer, 1);
++  if (printer->pause_after_current && printer->job)
++  {
++    printer->pause_after_current = 0;
++    cupsdAddEvent(CUPSD_EVENT_PRINTER_STATE, printer, NULL,
++                  "Scheduled pause for \"%s\" cleared.", printer->name);
++  }
++  else
++  {
++    printer->state_message[0] = '\0';
++    cupsdStartPrinter(printer, 1);
++  }
+ 
+   if (dtype & CUPS_PRINTER_CLASS)
+     cupsdLogMessage(CUPSD_LOG_INFO, "Class \"%s\" started by \"%s\".",
+@@ -11530,6 +11549,16 @@
+   {
+     strlcpy(printer->state_message, attr->values[0].string.text,
+             sizeof(printer->state_message));
++  }
++
++  if (ippGetOperation(con->request) == IPP_OP_PAUSE_PRINTER_AFTER_CURRENT_JOB &&
++      printer->job)
++  {
++    printer->pause_after_current = 1;
++    cupsdAddEvent(CUPSD_EVENT_PRINTER_STATE, printer, NULL,
++                  "Printer \"%s\" will pause after its current job.", printer->name);
++    con->response->request.status.status_code = IPP_OK;
++    return;
+   }
+ 
+   cupsdStopPrinter(printer, 1);
+--- a/systemv/cupsaccept.c
++++ b/systemv/cupsaccept.c
+@@ -79,6 +79,8 @@
+   {
+     if (!strcmp(argv[i], "--help"))
+       usage(command);
++    else if (!strcmp(command, "cupsdisable") && !strcmp(argv[i], "--after-current"))
++      op = IPP_OP_PAUSE_PRINTER_AFTER_CURRENT_JOB;
+     else if (!strcmp(argv[i], "--hold"))
+       op = IPP_HOLD_NEW_JOBS;
+     else if (!strcmp(argv[i], "--release"))
+@@ -247,7 +249,10 @@
+   _cupsLangPuts(stdout, _("-r reason               Specify a reason message that others can see"));
+   _cupsLangPuts(stdout, _("-U username             Specify the username to use for authentication"));
+   if (!strcmp(command, "cupsdisable"))
++  {
++    _cupsLangPuts(stdout, _("--after-current         Pause after the current job"));
+     _cupsLangPuts(stdout, _("--hold                  Hold new jobs"));
++  }
+   if (!strcmp(command, "cupsenable"))
+     _cupsLangPuts(stdout, _("--release               Release previously held jobs"));
+ 
+--- a/scheduler/job.c
++++ b/scheduler/job.c
+@@ -1381,7 +1381,13 @@
+   */
+ 
+   cupsdSetJobState(job, abort_state, CUPSD_JOB_DEFAULT, "%s", abort_message);
+-  cupsdSetPrinterState(job->printer, IPP_PRINTER_IDLE, 0);
++  if (job->printer->pause_after_current)
++  {
++    job->printer->pause_after_current = 0;
++    cupsdSetPrinterState(job->printer, IPP_PRINTER_STOPPED, 1);
++  }
++  else
++    cupsdSetPrinterState(job->printer, IPP_PRINTER_IDLE, 0);
+   update_job_attrs(job, 0);
+ 
+   if (job->history)
+@@ -3612,6 +3618,11 @@
+   if (set_job_state && job_state != job->state_value)
+     cupsdSetJobState(job, job_state, CUPSD_JOB_DEFAULT, "%s", message);
+ 
++  if (job->printer->pause_after_current)
++  {
++    job->printer->pause_after_current = 0;
++    printer_state = IPP_PRINTER_STOPPED;
++  }
+   cupsdSetPrinterState(job->printer, printer_state,
+                        printer_state == IPP_PRINTER_STOPPED);
+   update_job_attrs(job, 0);

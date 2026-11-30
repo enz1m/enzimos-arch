@@ -126,7 +126,10 @@ def build(args):
             1,
         ))
         update_receipts(root, omitted, relocated, session)
-        dependencies = sorted({*RUNTIME, *requirements(*staged(root), args.target_db)})
+        dependencies = {*RUNTIME, *requirements(*staged(root), args.target_db)}
+        if (root / 'usr/lib/enzui/enzimos-print-queue').is_file():
+            dependencies.add('cups>=2:2.4.20-2.1')
+        dependencies = sorted(dependencies)
         size = sum(p.stat().st_size for p in root.rglob('*') if not p.is_symlink() and p.is_file())
         version = f'0.1.0-{args.release}'
         metadata = {'pkgname': NAME, 'pkgbase': NAME, 'pkgver': version, 'arch': 'x86_64',

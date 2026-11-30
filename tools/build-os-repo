@@ -58,6 +58,7 @@ ADD_ONS = {
     'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store', 'enzimos-task-manager',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
 }
+CUPS_PAIR = {'cups', 'libcups'}
 DATA = {'enzimos-iso-runtime-layout': 'runtime-layout'}
 PREFIX = 'usr/share/enzimos-iso'
 
@@ -110,7 +111,7 @@ def published_versions(directory):
 def collect(report_dirs, published, excluded=frozenset(), data_release=None):
     found = {}
     required = REQUIRED if data_release is None else REQUIRED | DATA.keys()
-    allowed = SYSTEM | ADD_ONS | (DATA.keys() if data_release is not None else set())
+    allowed = SYSTEM | ADD_ONS | CUPS_PAIR | (DATA.keys() if data_release is not None else set())
     reports = []
     for entry in map(Path, report_dirs):
         reports += sorted(entry.rglob('*.json')) if entry.is_dir() else [entry]
@@ -137,6 +138,10 @@ def collect(report_dirs, published, excluded=frozenset(), data_release=None):
                 if name in found and not newer(version, found[name][1]):
                     continue
                 found[name] = (path, version)
+    if CUPS_PAIR & found.keys() and (
+        CUPS_PAIR - found.keys() or found['cups'][1] != found['libcups'][1]
+    ):
+        raise SystemExit('the patched cups and libcups packages must have the same version')
     if missing := sorted(required - set(found) - excluded):
         raise SystemExit('missing system packages: ' + ', '.join(missing))
     for name in sorted(ADD_ONS & set(found)):
