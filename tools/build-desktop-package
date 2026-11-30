@@ -160,12 +160,10 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
         files.append((source, PRIVATE_PREFIX.lstrip('/') + 'prefix/lib/' + soname, 0o755))
     depends, missing = tool_dependencies(manifest)
     depends.extend(requirements(*mapped(files, links), target_databases))
-    # Portal backends and desktop utilities are discovered at runtime.
-    # Arch's xdg-desktop-portal-hyprland serves the portals enzUI's own do not
-    # (screenshots, screen casting, global shortcuts) through enz-hyprland.
+    # enzUI's backends serve the portals routed by the desktop session.
     # vulkan-swrast is the CPU Vulkan driver, as on enzimOS, for systems with
     # no Vulkan driver (a VM without 3D); hardware drivers still win.
-    depends = sorted({*depends, 'xdg-desktop-portal', 'xdg-desktop-portal-hyprland',
+    depends = sorted({*depends, 'xdg-desktop-portal',
                       'accountsservice', 'xdg-utils', 'polkit', 'udisks2', 'upower', 'vulkan-icd-loader', 'vulkan-swrast',
                       'grim', 'hyprpicker', 'poppler', 'python-pillow', 'wl-clipboard', 'xkeyboard-config'})
     if any(destination == 'usr/lib/systemd/user/enzui-microphone-cleanup.service'

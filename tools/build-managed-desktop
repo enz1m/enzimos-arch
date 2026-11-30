@@ -20,11 +20,14 @@ XDG_OVERRIDES = 'usr/share/enzimos/desktop-overrides'
 SYSTEM_DEFAULTS = {'etc/UPower/UPower.conf', 'etc/xdg/autostart/org.fcitx.Fcitx5.desktop'}
 SEPARATELY_OWNED = {'etc/greetd/config.toml', 'etc/plymouth/plymouthd.conf'}
 APP_OVERRIDES = {
+    'usr/share/applications/cups.desktop',
     'usr/share/applications/fcitx5-configtool.desktop',
     'usr/share/applications/lstopo.desktop',
     'usr/share/applications/orca.desktop',
     'usr/share/applications/qv4l2.desktop',
     'usr/share/applications/qvidcap.desktop',
+    'usr/share/applications/stoken-gui-small.desktop',
+    'usr/share/applications/stoken-gui.desktop',
 }
 ABSEIL_TEST_LIBRARIES = {
     'libabsl_exception_safety_testing', 'libabsl_log_internal_test_helpers',
@@ -36,7 +39,7 @@ RUNTIME = (
     'grim', 'gsettings-desktop-schemas', 'hyprpicker', 'libbsd', 'libmd', 'libproxy', 'networkmanager', 'pipewire', 'plymouth', 'polkit', 'poppler',
     'python', 'python-pillow', 'sound-theme-freedesktop', 'udisks2', 'util-linux',
     'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',
-    'xdg-desktop-portal-hyprland', 'xkeyboard-config', 'xorg-xkbcomp', 'xorg-xwayland',
+    'xkeyboard-config', 'xorg-xkbcomp', 'xorg-xwayland',
 )
 
 
