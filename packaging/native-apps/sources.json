@@ -8,15 +8,15 @@
   },
   "enzimos-terminal": {
     "repo": "terminal",
-    "commit": "f91fd302c039e2b159a5cbaca947b3f5d223eb07",
-    "version": "0.1.6",
+    "commit": "804c78933f97cc1dd9604b53b9a26b5502500892",
+    "version": "0.1.7",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-store": {
     "repo": "store",
-    "commit": "cfe2864eaf1a509f31d4a147e1b3c8c012e35062",
-    "version": "0.1.7",
+    "commit": "1fdf3eb0913ac842a6e602d9db7a5755318f2f8e",
+    "version": "0.1.8",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -29,16 +29,16 @@
   },
   "enzimos-task-manager": {
     "repo": "task-manager",
-    "commit": "2d82bec703045b53575e2613b1a3e090ab58b36b",
-    "version": "0.1.6",
+    "commit": "465fe6089cad49218779b0ee10ecfb63da27b5ad",
+    "version": "0.1.7",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-music": {
     "repo": "music",
-    "commit": "25902aa5d4ca81ebe7c70c7ca2415ee9f8460635",
+    "commit": "5dedb01a05ef485221553e6e805b3186317ce572",
     "version": "0.2.4",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   }
 }
