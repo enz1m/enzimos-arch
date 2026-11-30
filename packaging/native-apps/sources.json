@@ -1,8 +1,8 @@
 {
   "enzimos-files": {
     "repo": "files",
-    "commit": "db0915b0d121df594e216c4de4e2ec77717f1dcb",
-    "version": "0.1.7",
+    "commit": "7cb31dc343d003ea52918b27f6b828977d69ec72",
+    "version": "0.1.8",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -22,8 +22,8 @@
   },
   "enzimos-text": {
     "repo": "text",
-    "commit": "fb354096bc46d5874eeb12243e4df67c5226ee5f",
-    "version": "0.1.7",
+    "commit": "c10d5e1bc459760af6d4bb192190f797a6762948",
+    "version": "0.1.8",
     "release": 1,
     "rust": "1.99.1"
   },
