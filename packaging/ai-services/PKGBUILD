@@ -2,7 +2,7 @@
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
 pkgver=0.3.0
-pkgrel=3
+pkgrel=4
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
@@ -48,11 +48,13 @@ package_enzimos-inference-service() {
     install -Dm755 -t "$pkgdir/usr/bin" target/release/enzimos-inference{,-calibrate,-models,-probe}
     install -Dm644 -t "$units" deploy/enzimos-ai{.slice,-setup.service} \
         deploy/enzimos-inference.service deploy/enzimos-model-catalog.{service,timer}
-    # Keep inference and streaming speech in the shared budget on desktops
-    # that still ship the older background.slice drop-in.
-    install -d "$units/enzimos-inference.service.d"
-    printf '[Service]\nSlice=enzimos-ai.slice\n' > \
-        "$units/enzimos-inference.service.d/30-ai-slice.conf"
+    # Cover the desktop's background.slice override and the separately
+    # packaged streaming speech unit used by existing installations.
+    local service
+    for service in enzimos-inference enzimos-streaming-speech; do
+        install -d "$units/$service.service.d"
+        printf '[Service]\nSlice=enzimos-ai.slice\n' > "$units/$service.service.d/30-ai-slice.conf"
+    done
     install -d "$units/enzui-session.target.wants"
     local unit
     for unit in enzimos-ai-setup.service enzimos-inference.service enzimos-model-catalog.timer; do
