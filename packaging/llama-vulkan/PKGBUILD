@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-llama-vulkan
-pkgver=0.1.0
-pkgrel=2
+pkgver=0.1.1
+pkgrel=1
 pkgdesc='Vulkan llama.cpp runtime for enzimOS'
 arch=('x86_64')
 url='https://github.com/ggml-org/llama.cpp'
@@ -9,9 +9,9 @@ license=('MIT')
 depends=('glibc' 'libgcc_s.so' 'libstdc++.so' 'libgomp.so' 'libcrypto.so' 'libssl.so' 'libvulkan.so' 'zlib' 'brotli' 'zstd')
 makedepends=('cmake' 'ninja' 'pkgconf' 'shaderc' 'spirv-headers' 'spirv-tools' 'vulkan-headers')
 options=('!debug' '!lto')
-_commit=ca2e2037b68ae7d821113d538110e6ce6903864c
+_commit=78c9ca4b064e44f27c4c07f0b3bf51c90832ed9e
 source=("llama.cpp-$_commit.tar.gz::$url/archive/$_commit.tar.gz")
-sha256sums=('e0cb201ba39bfab3a6a0d8ac68b7d593d64bd5cf967716c1ef388406dfd7abb9')
+sha256sums=('860593a1bb9d4211d13b66d12e3b480a3d4ec55b7e3af02caac1eee6c61bb740')
 
 prepare() {
     local jobs=${CMAKE_BUILD_PARALLEL_LEVEL:-2}

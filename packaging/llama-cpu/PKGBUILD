@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-llama-cpu
-pkgver=0.1.1
-pkgrel=4
+pkgver=0.1.2
+pkgrel=1
 pkgdesc='enzimOS CPU runtime for on-device text generation'
 arch=('x86_64')
 url='https://github.com/ggml-org/llama.cpp'
@@ -9,7 +9,7 @@ license=('MIT')
 depends=('libgcc_s.so' 'libstdc++.so' 'libgomp.so' 'libcrypto.so' 'libssl.so' 'zlib' 'brotli' 'zstd')
 makedepends=('git' 'cmake' 'ninja' 'pkgconf' 'binutils')
 options=('!debug' '!lto')
-_commit=08c252e221759e0f69e80f0450b295c92d2344e1
+_commit=78c9ca4b064e44f27c4c07f0b3bf51c90832ed9e
 source=("llama.cpp::git+${url}.git#commit=${_commit}"
         'backend-search-path.patch')
 sha256sums=('SKIP'
