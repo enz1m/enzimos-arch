@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
-pkgver=0.3.0
-pkgrel=4
+pkgver=0.3.1
+pkgrel=1
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=5efa6be345a90907c79add6da35459cd3750df1d
+_commit=27aac25d105d6a8adc839287f61e741258d8a14e
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
@@ -60,6 +60,7 @@ package_enzimos-inference-service() {
     for unit in enzimos-ai-setup.service enzimos-inference.service enzimos-model-catalog.timer; do
         ln -s "../$unit" "$units/enzui-session.target.wants/$unit"
     done
+    install -Dm644 deploy/keys/ai-catalog-v2.gpg "$pkgdir/usr/share/enzimos/keys/ai-catalog-v2.gpg"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     _add_elf_dependencies
