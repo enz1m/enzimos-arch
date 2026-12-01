@@ -14,8 +14,11 @@ that interval clears the scheduled pause. The command-line entry point is
 retain their behavior.
 
 Run `tools/build-cups-pause /build/NEW_OUTPUT_DIRECTORY` with the Arch recipe's
-build dependencies available. The tool applies the patch to the signed upstream
-source using the pinned Arch recipe and builds cups and libcups 2:2.4.20-2.1.
+build dependencies and Git available. The tool builds the pinned commit of
+upstream's 2.4.x branch, which carries security fixes released after v2.4.20.
+It uses the pinned Arch 2:2.4.20-2 recipe without Arch's Issue 1751 patch,
+which the branch already contains, adds the scheduler patch and builds cups
+and libcups 2:2.4.20.r93.g17f067f1-1.
 Pass the generated `build.json` to `tools/build-os-repo --reports` alongside
 the desktop runtime that includes the Settings PolicyKit helper. Repository
 assembly requires matching cups and libcups releases when supplied. The desktop
