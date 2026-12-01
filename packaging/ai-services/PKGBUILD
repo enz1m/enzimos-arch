@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
-pkgver=0.3.2
+pkgver=0.3.3
 pkgrel=1
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=d8c656c274101c8eb5a124b6ec5afeaa31f9d953
+_commit=13ed51381f4086790fa2e8acd6a10ee7176ced8b
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
