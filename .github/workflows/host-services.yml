@@ -18,6 +18,7 @@ jobs:
       matrix:
         service:
           - enzimos-agent-harness
+          - enzimos-ai-gateway
           - enzimos-app-permissions
           - enzimos-background-apps
           - enzimos-developer-tools

@@ -18,7 +18,9 @@ jobs:
       matrix:
         app:
           - enzimos-files
+          - enzimos-mail
           - enzimos-music
+          - enzimos-photos
           - enzimos-store
           - enzimos-task-manager
           - enzimos-terminal

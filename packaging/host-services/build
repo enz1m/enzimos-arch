@@ -5,6 +5,11 @@ set -euo pipefail
 recipe_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 service=${2:-${HOST_SERVICE:-}}
 case "$service" in
+    enzimos-ai-gateway)
+        description='enzimOS gateway for configured AI providers'
+        dependencies=(glibc gcc-libs systemd)
+        build_dependencies=(openssl)
+        ;;
     enzimos-agent-harness)
         description='enzimOS native agent tool harness'
         dependencies=(glibc gcc-libs bubblewrap systemd)
@@ -123,6 +128,13 @@ copy() { install -Dm "$3" -- "$1" "$payload/$2"; }
 license=MIT
 options='!debug'
 case "$service" in
+    enzimos-ai-gateway)
+        copy target/release/enzimos-ai-gateway usr/bin/enzimos-ai-gateway 0755
+        copy deploy/enzimos-ai-gateway.service usr/lib/systemd/user/enzimos-ai-gateway.service 0644
+        wants="$payload/usr/lib/systemd/user/enzui-session.target.wants"
+        mkdir -p "$wants"
+        ln -s ../enzimos-ai-gateway.service "$wants/enzimos-ai-gateway.service"
+        ;;
     enzimos-agent-harness)
         for binary in enzimos-agent-harness enzimos-agent-harness-client; do
             copy "target/release/$binary" "usr/bin/$binary" 0755

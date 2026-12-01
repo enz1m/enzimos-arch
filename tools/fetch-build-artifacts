@@ -15,14 +15,15 @@ COHORTS = {
     "host-services": (
         "Build native host services",
         "host-service-",
-        {"enzimos-agent-harness", "enzimos-app-permissions", "enzimos-background-apps",
+        {"enzimos-agent-harness", "enzimos-ai-gateway", "enzimos-app-permissions", "enzimos-background-apps",
          "enzimos-developer-tools", "enzui-mcp-center", "enzimos-phone-link",
          "enzimos-remote-access", "enzimos-rust-remote-access"},
     ),
     "native-apps": (
         "Build native desktop apps",
         "native-app-",
-        {"enzimos-files", "enzimos-music", "enzimos-store", "enzimos-task-manager", "enzimos-terminal", "enzimos-text"},
+        {"enzimos-files", "enzimos-mail", "enzimos-music", "enzimos-photos",
+         "enzimos-store", "enzimos-task-manager", "enzimos-terminal", "enzimos-text"},
     ),
 }
 

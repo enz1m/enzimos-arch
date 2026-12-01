@@ -33,7 +33,7 @@ FINGERPRINT = '66CEB56F3018F39D2491A3B24C558611AFC55399'
 COMPONENTS = {
     'enzimos-files', 'enzimos-text', 'enzimos-task-manager', 'enzimos-terminal', 'enzimos-store',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center',
-    'enzimos-inference-service', 'enzimos-ai-gateway', 'enzimos-agent-harness', 'enzimos-dictation',
+    'enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx', 'enzimos-ai-gateway', 'enzimos-agent-harness', 'enzimos-dictation',
     'enzimos-llama-cpu', 'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu',
     'enzimos-ai-models', 'enzimos-streaming-speech', 'enzimos-phone-link',
 }
@@ -58,7 +58,7 @@ def rows(value):
             yield from rows(item)
 
 META_PACKAGES = {'enzimos-desktop', 'enzimos-apps', 'enzimos-ai', 'enzimos-flatpak-remote'}
-OPTIONAL_COMPONENTS = {'enzimos-music'}
+OPTIONAL_COMPONENTS = {'enzimos-mail', 'enzimos-music', 'enzimos-photos'}
 
 
 def checksum(path):

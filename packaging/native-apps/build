@@ -17,6 +17,17 @@ case "$app" in
         build_dependencies+=(libarchive systemd-libs gstreamer gst-plugins-base-libs curl poppler-glib libheif)
         optional=('udisks2: mount disk images' 'yt-dlp: inspect media-service URLs' 'ffmpeg: merge media streams')
         ;;
+    enzimos-photos)
+        binary=enz-photos entry=Photos description='enzimOS photo library and editor'
+        dependencies+=(glib2 gstreamer gst-plugins-base-libs curl libheif ffmpeg bubblewrap)
+        build_dependencies+=(gstreamer gst-plugins-base-libs gst-plugins-good gst-libav curl libheif ffmpeg bubblewrap)
+        optional=('gst-plugins-good: additional media container formats' 'gst-libav: additional video codecs')
+        ;;
+    enzimos-mail)
+        binary=mail-app entry=Mail description='enzimOS email client'
+        dependencies+=(curl openssl)
+        build_dependencies+=(curl openssl)
+        ;;
     enzimos-music)
         binary=music-app entry=Music description='enzUI music, podcast and internet radio player'
         dependencies+=(glib2 gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good curl)
@@ -77,6 +88,11 @@ cd "$source_dir"
 export SOURCE_DATE_EPOCH
 SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
 cargo build --release --locked --offline "${features[@]}" --bin "$binary"
+if [[ $app == enzimos-photos ]] && ! bwrap --unshare-all --ro-bind /usr /usr \
+    --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc --dev /dev /usr/bin/true; then
+    printf '%s\n' 'The build container cannot start the Photos media sandbox. Run the confined video comparison on an installed system.' >&2
+    test_args=(-- --skip services::video::tests::video_gstreamer_still_matches_the_confined_decoder_frame)
+fi
 cargo test --release --locked --offline "${features[@]}" "${test_args[@]}"
 
 output=${NATIVE_PACKAGE_OUTPUT:-/output}
@@ -110,11 +126,15 @@ case "$app" in
         ;;
 esac
 id="io.github.enzui.$entry"
+if [[ $app == enzimos-photos ]]; then
+    id=org.enzimos.Photos
+    copy "assets/$id-mime.xml" "usr/share/mime/packages/$id.xml" 0644
+fi
 sed -E "s@^(Exec|TryExec)=$binary( |$)@\1=$executable\2@" "assets/$id.desktop" > "$assembly/$id.desktop"
 desktop-file-validate "$assembly/$id.desktop"
 copy "$assembly/$id.desktop" "usr/share/applications/$id.desktop" 0644
 metainfo="assets/$id.metainfo.xml"
-if [[ $app == enzimos-music ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
+if [[ $app == enzimos-music || $app == enzimos-photos ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
 copy "$metainfo" "usr/share/metainfo/$id.metainfo.xml" 0644
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644
 copy LICENSE "usr/share/licenses/$app/LICENSE" 0644
@@ -138,7 +158,7 @@ while IFS=$'\t' read -r dependency manifest; do
     if [[ $origin == enzim-iced.git ]]; then
         copy "$project/graphics/fonts/FiraSans-Regular.OFL.txt" "$notice_dir/FiraSans-OFL.txt" 0644
     fi
-    if [[ $app == enzimos-music && $origin == enzui.git ]]; then
+    if [[ ( $app == enzimos-music || $app == enzimos-photos ) && $origin == enzui.git ]]; then
         copy "$project/vendor/gst-curl/LICENSE-MIT" "$notice_dir/gst-curl/LICENSE-MIT" 0644
         copy "$project/vendor/gst-curl/UPSTREAM.json" "$notice_dir/gst-curl/UPSTREAM.json" 0644
     fi

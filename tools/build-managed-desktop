@@ -35,7 +35,8 @@ ABSEIL_TEST_LIBRARIES = {
     'libabsl_scoped_mock_log', 'libabsl_spinlock_test_common', 'libabsl_status_matchers',
 }
 RUNTIME = (
-    'accountsservice', 'bash', 'dconf', 'dnsmasq', 'enzimos-greetd', 'enzimos-keyring>=0.7.3-1',
+    'accountsservice', 'bash', 'dconf', 'dnsmasq', 'enzimos-ai-broker>=0.3.0', 'enzimos-ai-onnx>=0.3.0',
+    'enzimos-greetd', 'enzimos-keyring>=0.7.3-1',
     'grim', 'gsettings-desktop-schemas', 'hyprpicker', 'libbsd', 'libmd', 'libproxy', 'networkmanager', 'pipewire', 'plymouth', 'polkit', 'poppler',
     'python', 'python-pillow', 'sound-theme-freedesktop', 'udisks2', 'util-linux',
     'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',

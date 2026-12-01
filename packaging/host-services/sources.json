@@ -47,5 +47,11 @@
     "version": "0.2.0",
     "release": 7,
     "rust": "1.95.0"
+  },
+  "enzimos-ai-gateway": {
+    "commit": "d2805a903a36fe859a28fe6ed2ed434bdfea4263",
+    "version": "0.2.1",
+    "release": 1,
+    "rust": "1.99.1"
   }
 }

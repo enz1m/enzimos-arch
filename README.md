@@ -172,6 +172,14 @@ and `enzimos-dictation` from the
 provide a PKGBUILD. Include the package receipts in the system and add-on
 repository inputs.
 
+### Local AI service packages
+
+Run `makepkg -s` from `packaging/ai-services` in a current Arch build environment.
+This split recipe builds `enzimos-inference-service`, `enzimos-ai-broker` and
+`enzimos-ai-onnx` from one inference source revision. Include all three archives
+in the system and add-on repositories. The worker loads Arch's
+`onnxruntime-cpu` dynamically.
+
 ### Build-time ELF dependencies
 
 The native-app and host-service jobs generate dependencies from the staged ELF

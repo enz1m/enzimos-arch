@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: MIT
+pkgbase=enzimos-ai-services
+pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
+pkgver=0.3.0
+pkgrel=1
+arch=('x86_64')
+url='https://github.com/enz1m/enzimos-inference-service'
+license=('MIT')
+makedepends=('git' 'rust' 'pkgconf' 'python')
+options=('!debug')
+_commit=106d8d9bcaef9481f464af60634546ee062f36fb
+source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+prepare() {
+    cd enzimos-inference-service
+    cargo fetch --locked --target x86_64-unknown-linux-gnu
+}
+
+build() {
+    cd enzimos-inference-service
+    cargo build --frozen --release -j2 --bins \
+        -p enzimos-inference-service -p enzimos-ai-broker -p enzimos-ai-onnx
+}
+
+check() {
+    cd enzimos-inference-service
+    cargo test --frozen --release -j2 --lib \
+        -p enzimos-inference-service -p enzimos-ai-broker -p enzimos-ai-onnx
+}
+
+_add_elf_dependencies() {
+    local libraries
+    libraries=$(python "$startdir/../../tools/package_elf_deps.py" generate "$pkgdir") || return
+    local library
+    while IFS= read -r library; do
+        [[ -z $library ]] || depends+=("$library")
+    done <<< "$libraries"
+}
+
+package_enzimos-inference-service() {
+    pkgdesc='enzimOS local inference supervisor for chat, speech and worker-hosted AI'
+    depends=('systemd' 'curl' 'gnupg' 'enzimos-archive-keyring')
+    optdepends=('bzip2: unpack downloaded speech models'
+                'enzimos-ai-onnx: ONNX Runtime for local AI workers')
+    cd enzimos-inference-service
+    local units="$pkgdir/usr/lib/systemd/user"
+    install -Dm755 -t "$pkgdir/usr/bin" target/release/enzimos-inference{,-calibrate,-models,-probe}
+    install -Dm644 -t "$units" deploy/enzimos-ai{.slice,-setup.service} \
+        deploy/enzimos-inference.service deploy/enzimos-model-catalog.{service,timer}
+    install -d "$units/enzui-session.target.wants"
+    local unit
+    for unit in enzimos-ai-setup.service enzimos-inference.service enzimos-model-catalog.timer; do
+        ln -s "../$unit" "$units/enzui-session.target.wants/$unit"
+    done
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    _add_elf_dependencies
+}
+
+package_enzimos-ai-broker() {
+    pkgdesc='enzimOS session-bus broker for local AI with per-app consent'
+    depends=("enzimos-inference-service=$pkgver-$pkgrel")
+    cd enzimos-inference-service
+    local units="$pkgdir/usr/lib/systemd/user"
+    install -Dm755 target/release/enzimos-ai-broker "$pkgdir/usr/lib/enzimos-ai/enzimos-ai-broker"
+    install -Dm644 deploy/enzimos-ai-broker.service "$units/enzimos-ai-broker.service"
+    install -d "$units/enzui-session.target.wants"
+    ln -s ../enzimos-ai-broker.service "$units/enzui-session.target.wants/enzimos-ai-broker.service"
+    install -Dm644 deploy/org.enzimos.AI1.service "$pkgdir/usr/share/dbus-1/services/org.enzimos.AI1.service"
+    install -Dm644 -t "$pkgdir/usr/share/dbus-1/interfaces" interfaces/org.enzimos.AI1{,.Control}.xml
+    install -Dm644 interfaces/API.md "$pkgdir/usr/share/doc/$pkgname/API.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    _add_elf_dependencies
+}
+
+package_enzimos-ai-onnx() {
+    pkgdesc='Confined ONNX Runtime worker for enzimOS local AI'
+    depends=('onnxruntime-cpu>=1.29')
+    cd enzimos-inference-service
+    install -Dm755 target/release/enzimos-ai-onnx "$pkgdir/usr/lib/enzimos-ai/enzimos-ai-onnx"
+    install -Dm644 workers/README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    _add_elf_dependencies
+}
