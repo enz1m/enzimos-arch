@@ -36,7 +36,7 @@
   },
   "enzimos-music": {
     "repo": "music",
-    "commit": "5dedb01a05ef485221553e6e805b3186317ce572",
+    "commit": "9099adfe4b2bd9ac6f199c4a808608beff11eb71",
     "version": "0.2.4",
     "release": 2,
     "rust": "1.99.1"
