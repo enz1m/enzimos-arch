@@ -10,12 +10,10 @@ PACMAN_CONF=$work/pacman.conf REPO_CONF=$work/enzimos-repo.conf STATE=$work/stat
 printf '[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n\n' > "$PACMAN_CONF"
 cp "$PACMAN_CONF" "$work/original"
 touch "$STATE"
-# The key is absent: add_repo imports it, then later functions still run
-# under set -u (a RETURN trap left by add_repo once broke them).
+# A leaked RETURN trap would break subsequent functions under set -u.
 pacman-key() { [[ $1 == --list-keys ]] && return 1; return 0; }
 gpg() { printf 'pub::::::::::\nfpr:::::::::%s:\n' "$KEY_FINGERPRINT"; }
 ENZIMOS_KEY_FILE=$work/key.asc; echo key > "$ENZIMOS_KEY_FILE"
-# As install() does: a function that calls add_repo, then returns.
 calls_add_repo() { add_repo >/dev/null; }
 calls_add_repo
 grep -qx '\[enzimos\]' "$PACMAN_CONF" || { echo "FAIL: section not added"; exit 1; }

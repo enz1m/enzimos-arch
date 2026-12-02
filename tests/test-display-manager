@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # --greeter switches the login manager to greetd and remove restores the one
 # that was active, without stopping either.
-# Sabotage: drop the "display-manager" line written to STATE in switch_to_greeter.
+# The saved display-manager entry is required to restore the previous unit.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT

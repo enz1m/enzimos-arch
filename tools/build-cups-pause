@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Build both packages from the 2.4.x branch with the Arch recipe and the scheduler patch.
 set -euo pipefail
 export PATH=/usr/bin:/bin
 [[ $# == 1 && ! -e $1 ]] || { echo "Usage: $0 NEW_OUTPUT_DIRECTORY" >&2; exit 2; }
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-# 2.4.x carries unreleased security fixes after v2.4.20; its configure.ac already says 2.4.21.
 commit=17f067f13fde2018fd2b5d1a6b186f3d89263c62
 pkgver=2.4.20.r93.g${commit:0:8}
 mkdir -p -- "$1"

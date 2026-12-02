@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Meta-packages that install the enzimOS desktop on an existing Arch-based
-# system. The component packages come from the enzimOS build (see
-# tools/build-repo); these only select them.
+# Select the enzimOS components provided by tools/build-repo.
 pkgbase=enzimos-meta
 pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzimos-flatpak-remote)
 pkgver=0.1.0

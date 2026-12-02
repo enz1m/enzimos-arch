@@ -34,12 +34,8 @@ DEFAULT_BUILD_TOOLS = Path(__file__).resolve().parent.parent.parent.parent / 'to
 
 # Components of the export left out on a system with its own login manager.
 EXCLUDED_COMPONENTS = {'greeter'}
-# Tools only the left-out components use.
 EXCLUDED_TOOLS = {'greetd'}
-# Libraries whose version changes with every release while their Arch
-# packages declare no soname to depend on (abseil, glslang, SPIRV-Tools): the
-# package carries the build's copies in the compositor's private library
-# folder, as the enzimOS image does, so an Arch update cannot strand them.
+# Bundle libraries without versioned SONAME provides so host upgrades cannot break the compositor.
 BUNDLED = ('libabsl_', 'libglslang', 'libSPIRV')
 # Libraries the export brings itself (the private compositor prefix).
 PRIVATE_PREFIX = '/usr/lib/enzui/compositor/'
@@ -150,7 +146,6 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
                               if packaged_modes.get(path) != mode)
     if missing_settings:
         raise SystemExit('missing Settings activation files or incorrect modes: ' + ', '.join(missing_settings))
-    # The manifest itself lists the files the package installs.
     manifest_rel = 'usr/share/enzui/manifest.json'
     if not any(rel == manifest_rel for _, rel, _ in files):
         files.append((export / manifest_rel, manifest_rel, 0o644))
@@ -161,8 +156,7 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     depends, missing = tool_dependencies(manifest)
     depends.extend(requirements(*mapped(files, links), target_databases))
     # enzUI's backends serve the portals routed by the desktop session.
-    # vulkan-swrast is the CPU Vulkan driver, as on enzimOS, for systems with
-    # no Vulkan driver (a VM without 3D); hardware drivers still win.
+    # vulkan-swrast provides a fallback when a hardware Vulkan driver is unavailable.
     depends = sorted({*depends, 'xdg-desktop-portal',
                       'accountsservice', 'xdg-utils', 'polkit', 'udisks2', 'upower', 'vulkan-icd-loader', 'vulkan-swrast',
                       'grim', 'hyprpicker', 'poppler', 'python-pillow', 'wl-clipboard', 'xkeyboard-config'})
@@ -171,7 +165,6 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
         depends = sorted({*depends, 'pipewire', 'wireplumber', 'noise-suppression-for-voice'})
     if missing:
         raise SystemExit('no installed package provides: ' + ', '.join(missing))
-    # The export's notices are already among its files (usr/share/licenses/enzui-desktop).
     row = package(output / 'enzui-desktop', 'enzui-desktop', files, depends, [],
                   description='enzUI desktop session for Arch-based systems (enzimOS)', release=release,
                   license_identifiers=('MIT', 'BSD-3-Clause'), links=links,

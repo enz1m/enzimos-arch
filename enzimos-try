@@ -1,24 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Try the enzimOS desktop on an existing Arch-based system, and remove it again.
-#
-#   enzimos-try install [--apps] [--ai] [--models] [--flatpak-apps] [--greeter]
-#                       [--replace-flatpaks] [--yes]
-#   enzimos-try remove [--purge-user-data] [--yes]
-#   enzimos-try status
-#
-# install adds the signed enzimOS package repository, upgrades the system
-# (Arch does not support partial upgrades) and installs the enzUI desktop as
-# an extra session; the login manager then offers "enzUI". remove takes back
-# exactly what install added. Your files and settings in your home folder are
-# left alone unless you ask (--purge-user-data). --greeter also switches the login screen to the
-# enzimOS one (greetd) from the next boot; remove switches it back.
-#
-# Apps enzimOS ships natively (Files, Text, Task Manager, Terminal, Store) may
-# already be installed as Flatpaks: both are kept and enzUI's launcher marks
-# the Flatpak one, unless --replace-flatpaks uninstalls the Flatpak copies
-# (their data in ~/.var/app stays). --purge-user-data on remove also deletes
-# enzUI's own settings for the user running sudo, nothing else.
+# Install the enzUI session alongside an existing Arch desktop.
+# Arch requires a full system upgrade before installing the selected packages.
 set -euo pipefail
 
 REPO_NAME=enzimos
@@ -34,7 +17,6 @@ USER_RUNTIMES=/run/user
 MARK_BEGIN='# >>> enzimos-try: enzimOS packages'
 MARK_END='# <<< enzimos-try'
 NATIVE_APPS=(io.github.enzui.Files io.github.enzui.Terminal io.github.enzui.Store)
-# The person who ran sudo: their own Flatpak installation and settings.
 TARGET_USER=${SUDO_USER:-}
 
 die() { echo "enzimos-try: $*" >&2; exit 1; }
@@ -56,7 +38,6 @@ as_user() { runuser -u "$TARGET_USER" -- "$@"; }
 pacman() { command pacman --config "$PACMAN_CONF" "$@"; }
 pacman-key() { command pacman-key --config "$PACMAN_CONF" "$@"; }
 
-# The scopes ("system", "user") a Flatpak app is installed in, one per line.
 flatpak_scopes() {
     command -v flatpak >/dev/null || return 0
     flatpak info --system "$1" >/dev/null 2>&1 && echo system
@@ -235,7 +216,6 @@ add_repo() {
     fi
 }
 
-# The login manager in use: the unit display-manager.service points to.
 current_display_manager() {
     local target
     target=$(readlink "$DM_LINK" 2>/dev/null) || { echo none; return; }
@@ -410,9 +390,7 @@ install() {
         return "$transaction_result"
     fi
     printf 'package %s\n' "${packages[@]}" >> "$STATE"
-    # Background apps check user services against a record of the boot's
-    # mount namespace that is taken before the first login; take it now, so
-    # they work without a restart. It runs as root in PID 1's namespace.
+    # Record PID 1's mount namespace for background-app admission before the next login.
     systemctl start enzimos-background-trust.service || true
     local flatpak_failed=0 id scope
     if [[ $REPLACE_FLATPAKS == 1 ]]; then
@@ -459,9 +437,7 @@ purge_user_data() {
     done < <(user_data_paths "$1")
 }
 
-# Package hooks reload PID 1, but a logged-in user's manager can retain a
-# removed timer or portal backend. Touch only removed package units, and
-# preserve same-name units supplied by the user or a generator.
+# User managers can retain package units after PID 1 reloads. Preserve overrides.
 refresh_removed_user_units() {
     (( $# )) || return 0
     local bus runtime uid account unit fragment
@@ -489,7 +465,6 @@ remove() {
         home_to_clean=$(purge_home) || return 1
     fi
     if [[ ! -s $STATE ]]; then
-        # Removed earlier without --purge-user-data: only the settings are left.
         [[ -n $home_to_clean ]] \
             || die "nothing to remove: enzimos-try has not installed anything here"
         echo "enzimOS is already removed. This deletes enzUI's own settings for $TARGET_USER:"
@@ -530,8 +505,7 @@ remove() {
     local installed=() native_packages remaining retained_native current_packages entry package unit
     local candidate_units=() removed_units=()
     native_packages=
-    # Store may have installed independent apps. Keep their shared runtime,
-    # and let ALPM retain its dependencies rather than leaving those apps stranded.
+    # Independently installed apps still need their shared Flatpak runtime.
     if grep -qx ownership-v3 "$STATE" && grep -qx 'added-package flatpak' "$STATE" && pacman -Q flatpak >/dev/null 2>&1; then
         pacman -D --asexplicit flatpak
         say "Keeping Flatpak for independently installed apps."

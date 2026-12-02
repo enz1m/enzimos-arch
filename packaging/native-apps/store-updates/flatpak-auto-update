@@ -12,7 +12,6 @@ case "$scope" in
     system|user) ;;
     *) echo "usage: $0 system|user" >&2; exit 2 ;;
 esac
-# Store's switch, "off" in this file under its data folder.
 setting=store-app/automatic-updates
 # The file belongs to an account, so read it as a regular file only and never
 # wait on it: a FIFO or a final symlink there is not a setting.
@@ -20,7 +19,6 @@ turned_off() {
     [ -f "$1" ] && [ ! -L "$1" ] &&
         [ "$(dd if="$1" iflag=nonblock,nofollow bs=16 count=1 2>/dev/null | tr -d '[:space:]')" = off ]
 }
-# The data folder a running session gives Store, when it sets one.
 session_data_home() {
     timeout 10 systemctl --user -M "$1@" show-environment 2>/dev/null |
         sed -n 's/^XDG_DATA_HOME=\(\/.*\)$/\1/p' | head -n 1
@@ -56,7 +54,6 @@ case "$metered" in
     1|3) echo "metered connection: skipping"; exit 0 ;;
 esac
 
-# One request to the permission service; prints its reply.
 permissions() {
     jq -nc --arg method "$1" --arg app "$2" --arg remote "$3" --arg scope "$scope" \
         --arg token "${4:-}" '{schema_version: 1, method: $method, app_id: $app,
@@ -64,7 +61,6 @@ permissions() {
         + if $token == "" then {} else {review_token: $token, changes: []} end' |
         enzimos-app-permissions
 }
-# The unattended verdict on an update review: current, unattended or held.
 verdict() {
     jq -r 'if .ok != true then "held"
         elif .result.no_update == true then "current"

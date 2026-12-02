@@ -13,7 +13,7 @@ that interval clears the scheduled pause. The command-line entry point is
 `cupsdisable --after-current QUEUE`. Existing immediate stop and hold controls
 retain their behavior.
 
-Run `tools/build-cups-pause /build/NEW_OUTPUT_DIRECTORY` with the Arch recipe's
+Run `tools/build-cups-pause /path/to/output` with the Arch recipe's
 build dependencies and Git available. The tool builds the pinned commit of
 upstream's 2.4.x branch, which carries security fixes released after v2.4.20.
 It uses the pinned Arch 2:2.4.20-2 recipe without Arch's Issue 1751 patch,
