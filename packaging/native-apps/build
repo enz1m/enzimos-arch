@@ -23,6 +23,11 @@ case "$app" in
         build_dependencies+=(gstreamer gst-plugins-base-libs gst-plugins-good gst-libav curl libheif ffmpeg bubblewrap)
         optional=('gst-plugins-good: additional media container formats' 'gst-libav: additional video codecs')
         ;;
+    enzimos-reader)
+        binary=reader-app entry=Reader description='enzUI document reader'
+        dependencies+=(glib2 poppler-glib cairo)
+        build_dependencies+=(poppler-glib cairo)
+        ;;
     enzimos-mail)
         binary=mail-app entry=Mail description='enzimOS email client'
         dependencies+=(curl openssl)
@@ -134,7 +139,7 @@ sed -E "s@^(Exec|TryExec)=$binary( |$)@\1=$executable\2@" "assets/$id.desktop" >
 desktop-file-validate "$assembly/$id.desktop"
 copy "$assembly/$id.desktop" "usr/share/applications/$id.desktop" 0644
 metainfo="assets/$id.metainfo.xml"
-if [[ $app == enzimos-music || $app == enzimos-photos ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
+if [[ $app == enzimos-music || $app == enzimos-photos || $app == enzimos-reader ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
 copy "$metainfo" "usr/share/metainfo/$id.metainfo.xml" 0644
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644
 copy LICENSE "usr/share/licenses/$app/LICENSE" 0644

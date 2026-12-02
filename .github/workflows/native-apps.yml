@@ -21,6 +21,7 @@ jobs:
           - enzimos-mail
           - enzimos-music
           - enzimos-photos
+          - enzimos-reader
           - enzimos-store
           - enzimos-task-manager
           - enzimos-terminal

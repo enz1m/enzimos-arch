@@ -24,6 +24,7 @@
   "enzimos-native-policy": "release-workstation",
   "enzimos-phone-link": "host-services",
   "enzimos-photos": "native-apps",
+  "enzimos-reader": "native-apps",
   "enzimos-recovery-env": "release-workstation",
   "enzimos-remote-access": "host-services",
   "enzimos-rust-installer": "release-workstation",
