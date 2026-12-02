@@ -26,7 +26,7 @@ case "$app" in
     enzimos-mail)
         binary=mail-app entry=Mail description='enzimOS email client'
         dependencies+=(curl openssl)
-        build_dependencies+=(curl openssl)
+        build_dependencies+=(curl openssl adwaita-fonts)
         ;;
     enzimos-music)
         binary=music-app entry=Music description='enzUI music, podcast and internet radio player'
