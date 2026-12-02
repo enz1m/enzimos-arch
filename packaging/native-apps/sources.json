@@ -1,8 +1,8 @@
 {
   "enzimos-files": {
     "repo": "files",
-    "commit": "e46f782f3bc99278cef57ce0732b83a8b6e8e88d",
-    "version": "0.1.10",
+    "commit": "ff193248ad02826e2a7a2b5654d6c9c2a636434d",
+    "version": "0.1.12",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -15,22 +15,22 @@
   },
   "enzimos-store": {
     "repo": "store",
-    "commit": "069f176b66dd3c42adf5c469598f22edf0ec681a",
-    "version": "0.1.10",
+    "commit": "d87f2db48fae00f4417e50f03ba2dc784c6043d4",
+    "version": "0.1.11",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-text": {
     "repo": "text",
-    "commit": "ccd3bd37588d36035fadf8cf5827064d52885938",
-    "version": "0.1.10",
+    "commit": "81bec8a9693ad7719465442044b86ae8ff6c41be",
+    "version": "0.1.12",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-task-manager": {
     "repo": "task-manager",
-    "commit": "465fe6089cad49218779b0ee10ecfb63da27b5ad",
-    "version": "0.1.7",
+    "commit": "d661cf91b975321005f04cf414b5f88a6bd2b4a1",
+    "version": "0.1.8",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -43,15 +43,15 @@
   },
   "enzimos-mail": {
     "repo": "mail",
-    "commit": "bb0441846cc0375acc9935296630d84bc1d96288",
-    "version": "0.1.8",
+    "commit": "ee04a751af28ed890da34bef69cadb0345ec8cb7",
+    "version": "0.1.9",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-photos": {
     "repo": "photos",
-    "commit": "cf99db03c293618dd1cd8bf6c7fc400bd88635f1",
-    "version": "0.1.8",
+    "commit": "1cb3bdf55c7cdc68fd24f05c2abf3e89790110d8",
+    "version": "0.1.10",
     "release": 1,
     "rust": "1.99.1"
   }
