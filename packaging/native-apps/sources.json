@@ -8,8 +8,8 @@
   },
   "enzimos-terminal": {
     "repo": "terminal",
-    "commit": "affd792a6db2d5cd0bf112353d9588001f8399ee",
-    "version": "0.1.9",
+    "commit": "e614ee6df685bf292ba8532184864cd15af1bc60",
+    "version": "0.1.10",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -22,8 +22,8 @@
   },
   "enzimos-text": {
     "repo": "text",
-    "commit": "81bec8a9693ad7719465442044b86ae8ff6c41be",
-    "version": "0.1.12",
+    "commit": "eb882e13601474defafd01b764715574afdfb18e",
+    "version": "0.1.13",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -64,8 +64,8 @@
   },
   "enzimos-calendar": {
     "repo": "calendar",
-    "commit": "d50feb484a70434cee9f9f2ba56f71429ff5c79f",
-    "version": "0.1.10",
+    "commit": "5895bb861468fc907b5b7a1c1c144bf7bcf73373",
+    "version": "0.1.11",
     "release": 1,
     "rust": "1.99.1"
   }
