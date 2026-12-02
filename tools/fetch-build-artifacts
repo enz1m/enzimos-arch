@@ -22,7 +22,7 @@ COHORTS = {
     "native-apps": (
         "Build native desktop apps",
         "native-app-",
-        {"enzimos-files", "enzimos-mail", "enzimos-music", "enzimos-photos",
+        {"enzimos-calendar", "enzimos-files", "enzimos-mail", "enzimos-music", "enzimos-photos",
          "enzimos-reader", "enzimos-store", "enzimos-task-manager", "enzimos-terminal", "enzimos-text"},
     ),
 }

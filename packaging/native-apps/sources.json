@@ -36,9 +36,9 @@
   },
   "enzimos-music": {
     "repo": "music",
-    "commit": "9099adfe4b2bd9ac6f199c4a808608beff11eb71",
-    "version": "0.2.4",
-    "release": 2,
+    "commit": "97c3e83e75ec394758cb97beafb469bbfa32043e",
+    "version": "0.2.5",
+    "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-mail": {
@@ -59,6 +59,13 @@
     "repo": "reader",
     "commit": "c169e8d6bae2269596152b61d397a05c7644561f",
     "version": "0.1.7",
+    "release": 1,
+    "rust": "1.99.1"
+  },
+  "enzimos-calendar": {
+    "repo": "calendar",
+    "commit": "ed028f200952a8163f6a98476207881c92f9d510",
+    "version": "0.1.9",
     "release": 1,
     "rust": "1.99.1"
   }

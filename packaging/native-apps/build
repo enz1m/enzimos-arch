@@ -10,6 +10,9 @@ optional=()
 features=()
 test_args=()
 case "$app" in
+    enzimos-calendar)
+        binary=calendar-app entry=Calendar description='enzUI calendar'
+        ;;
     enzimos-files)
         binary=files-app entry=Files description='enzUI file manager'
         features=(--features center)
@@ -139,7 +142,7 @@ sed -E "s@^(Exec|TryExec)=$binary( |$)@\1=$executable\2@" "assets/$id.desktop" >
 desktop-file-validate "$assembly/$id.desktop"
 copy "$assembly/$id.desktop" "usr/share/applications/$id.desktop" 0644
 metainfo="assets/$id.metainfo.xml"
-if [[ $app == enzimos-music || $app == enzimos-photos || $app == enzimos-reader ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
+if [[ $app == enzimos-calendar || $app == enzimos-music || $app == enzimos-photos || $app == enzimos-reader ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
 copy "$metainfo" "usr/share/metainfo/$id.metainfo.xml" 0644
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644
 copy LICENSE "usr/share/licenses/$app/LICENSE" 0644

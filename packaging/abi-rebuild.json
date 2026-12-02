@@ -11,6 +11,7 @@
   "enzimos-dev-monitor": "release-workstation",
   "enzimos-developer-tools": "host-services",
   "enzimos-dictation": "release-workstation",
+  "enzimos-calendar": "native-apps",
   "enzimos-files": "native-apps",
   "enzimos-greetd": "release-workstation",
   "enzimos-greeter": "release-workstation",

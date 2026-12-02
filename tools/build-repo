@@ -58,7 +58,7 @@ def rows(value):
             yield from rows(item)
 
 META_PACKAGES = {'enzimos-desktop', 'enzimos-apps', 'enzimos-ai', 'enzimos-flatpak-remote'}
-OPTIONAL_COMPONENTS = {'enzimos-mail', 'enzimos-music', 'enzimos-photos', 'enzimos-reader'}
+OPTIONAL_COMPONENTS = {'enzimos-calendar', 'enzimos-mail', 'enzimos-music', 'enzimos-photos', 'enzimos-reader'}
 
 
 def checksum(path):

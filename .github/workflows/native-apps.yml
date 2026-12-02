@@ -17,6 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         app:
+          - enzimos-calendar
           - enzimos-files
           - enzimos-mail
           - enzimos-music
