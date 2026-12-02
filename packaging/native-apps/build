@@ -12,6 +12,7 @@ test_args=()
 case "$app" in
     enzimos-calendar)
         binary=calendar-app entry=Calendar description='enzUI calendar'
+        build_dependencies+=(bubblewrap dbus)
         ;;
     enzimos-files)
         binary=files-app entry=Files description='enzUI file manager'

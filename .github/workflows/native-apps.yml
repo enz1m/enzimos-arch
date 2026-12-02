@@ -52,7 +52,13 @@ jobs:
         run: |
           output="$RUNNER_TEMP/app-package"
           install -d -m 0777 "$output"
-          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+          sandbox_options=()
+          if [[ $APP == enzimos-calendar ]]; then
+            # Reminder fixtures create their own user namespace and proc mount.
+            sandbox_options=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined
+                             --security-opt systempaths=unconfined)
+          fi
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges "${sandbox_options[@]}" \
             --mount "type=bind,source=$output,target=/output" "native-builder:$APP"
       - name: Upload the package and build receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

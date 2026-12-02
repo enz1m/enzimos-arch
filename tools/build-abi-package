@@ -81,7 +81,12 @@ DOCKER
 image="abi-builder:$package"
 docker build --pull --build-arg "PACKAGE=$package" --build-arg "MIRROR=$mirror" \
     --tag "$image" "$inputs"
-docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+sandbox_options=()
+if [[ $package == enzimos-calendar ]]; then
+    sandbox_options=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined
+                     --security-opt systempaths=unconfined)
+fi
+docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges "${sandbox_options[@]}" \
     --mount "type=bind,source=$(realpath "$output"),target=/output" \
     "$image" bash -euc '
       /recipes/build package "$1"
