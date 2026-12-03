@@ -43,8 +43,8 @@
   },
   "enzimos-mail": {
     "repo": "mail",
-    "commit": "20cbacc9d7360c54474a014ed17615b03f22c103",
-    "version": "0.1.11",
+    "commit": "570d5ba2fbbeb2fd56971bf54150381ce9c722dc",
+    "version": "0.1.12",
     "release": 1,
     "rust": "1.99.1"
   },
