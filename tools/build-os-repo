@@ -8,7 +8,8 @@
                   [--passphrase-file FILE] --output OUT
 
 The system repository holds what the enzimOS installation media need beyond
-the `enzimos` add-on repository: the installer, recovery and update runtimes,
+the `enzimos` add-on repository: the managed pacman for live updates, the
+installer, recovery and update runtimes,
 system policy, replacement services (greetd, keyring, portal), the local AI
 packages, the installed desktop runtime, and enzimos-iso-runtime-layout
 for the live installer files and runtime layouts.
@@ -52,6 +53,9 @@ SYSTEM = {
     'enzimos-activity-service', 'enzimos-recovery-env',
     'enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx', 'enzimos-ai-gateway', 'enzimos-dictation', 'enzimos-llama-cpu',
     'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu', 'enzimos-ai-models', 'enzimos-streaming-speech',
+    # The managed libalpm for live updates. This repository precedes core, so
+    # its pacman stays selected; every snapshot must carry it.
+    'pacman',
 }
 REQUIRED = SYSTEM - {'enzimos-xdg-desktop-portal-hyprland', 'enzimos-ipts-dkms'}
 ADD_ONS = {
