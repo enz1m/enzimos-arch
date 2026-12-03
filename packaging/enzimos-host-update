@@ -22,6 +22,7 @@ json_rows() {
     local first=1 name version
     printf '['
     while read -r name version; do
+        [[ -n $name ]] || continue
         ((first)) || printf ','
         first=0
         printf '{"name":"%s","version":"%s"}' "$(clean 160 <<<"$name")" "$(clean 160 <<<"$version")"
@@ -29,7 +30,6 @@ json_rows() {
     printf ']'
 }
 field() { sed -n "s/.*\"$1\":\"\\([^\"]*\\)\".*/\\1/p" "$2" 2>/dev/null | head -1; }
-number() { sed -n "s/.*\"$1\":\\([0-9][0-9]*\\).*/\\1/p" "$2" 2>/dev/null | head -1; }
 
 # Status keeps the latest review, the latest job and the last successful update.
 publish() {
@@ -60,8 +60,60 @@ managed_refusal() {
     fi
 }
 
+# Parse `pacman -Sup --noconfirm --print-format 'ADD %n %v %s'` output into
+# sorted ADD/REM lines and total download bytes.
+parse_plan() {
+    local dbpath=$1 raw=$2 out_add=$3 out_rem=$4 out_bytes=$5
+    local bytes=0 line kind name ver size old installed_ver
+    : > "$out_add"
+    : > "$out_rem"
+    while IFS= read -r line; do
+        if [[ $line == ADD\ * ]]; then
+            read -r kind name ver size <<<"$line"
+            printf '%s %s\n' "$name" "$ver" >> "$out_add"
+            if [[ $size =~ ^[0-9]+$ ]]; then
+                bytes=$((bytes + size))
+            fi
+        elif [[ $line =~ ^debug:\ adding\ \'([^[:space:]\']+)\'\ to\ remove\ list$ ||
+                $line =~ ^::\ Replace\ ([^[:space:]]+)\ with\  ]]; then
+            old=${BASH_REMATCH[1]}
+            installed_ver=$("$PACMAN" -Q --dbpath "$dbpath" "$old" 2>/dev/null | awk '{print $2}' | head -1 || true)
+            [[ -n $installed_ver ]] || installed_ver=installed
+            printf '%s %s\n' "$old" "$installed_ver" >> "$out_rem"
+        fi
+    done <<<"$raw"
+    sort -u -o "$out_add" "$out_add"
+    sort -u -o "$out_rem" "$out_rem"
+    printf '%s\n' "$bytes" > "$out_bytes"
+}
+
+canonical_plan() {
+    local add_file=$1 rem_file=$2
+    {
+        awk 'NF >= 2 {print "ADD", $1, $2}' "$add_file"
+        awk 'NF >= 2 {print "REM", $1, $2}' "$rem_file"
+    } | sort -u
+}
+
+sync_fingerprint() {
+    local dir=$1
+    local files=()
+    shopt -s nullglob
+    files=("$dir"/*.db)
+    shopt -u nullglob
+    if ((${#files[@]} == 0)); then
+        printf 'empty\n'
+        return
+    fi
+    sha256sum -- "${files[@]}" | LC_ALL=C sort | sha256sum | cut -d' ' -f1
+}
+
+local_fingerprint() {
+    "$PACMAN" -Q --dbpath "$DB" 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1
+}
+
 # Resolve the full upgrade in a private copy of the sync databases.
-resolve() {
+resolve_private() {
     local work=$1
     # Pacman's DownloadUser must traverse to the private sync directory.
     chmod 755 "$work"
@@ -69,7 +121,7 @@ resolve() {
     ln -s "$DB/local" "$work/db/local"
     cp -a "$DB/sync/." "$work/db/sync/" 2>/dev/null || true
     "$PACMAN" -Sy --dbpath "$work/db" --logfile /dev/null --noprogressbar >/dev/null
-    "$PACMAN" -Qu --dbpath "$work/db" 2>/dev/null | awk '$3 == "->" {print $1, $4}' | sort -u
+    "$PACMAN" -Sup --noconfirm --debug --dbpath "$work/db" --print-format 'ADD %n %v %s' 2>&1
 }
 
 predicted() {
@@ -90,29 +142,86 @@ reason() {
 
 # The private database links the live local database; drop the link first.
 cleanup() {
-    rm -f -- "$WORK/db/local"
-    rm -r --one-file-system -- "$WORK"
+    if [[ -n ${WORK:-} ]]; then
+        rm -f -- "$WORK/db/local" 2>/dev/null || true
+        rm -r --one-file-system -- "$WORK" 2>/dev/null || true
+    fi
 }
 
 check() {
     managed_refusal
-    local list digest count status
+    local raw plan digest count rem_count download_bytes status adds rems
     WORK=$(mktemp -d "$STATE/check.XXXXXX")
     trap cleanup EXIT
-    if ! list=$(resolve "$WORK"); then
-        printf '{"status":"failed","count":0,"removal_count":0,"packages":[],"removals":[],"checked_seconds":%s,"review_sha256":null,"predicted":null}' \
+    if ! raw=$(resolve_private "$WORK"); then
+        printf '{"status":"failed","count":0,"removal_count":0,"download_bytes":0,"packages":[],"removals":[],"checked_seconds":%s,"review_sha256":null,"predicted":null}' \
             "$(now)" > "$REVIEW"
         publish
         exit 1
     fi
-    digest=$(printf '%s\n' "$list" | sha256sum | cut -d' ' -f1)
-    count=$(grep -c . <<<"$list" || true)
+    parse_plan "$WORK/db" "$raw" "$WORK/add" "$WORK/rem" "$WORK/bytes"
+    plan=$(canonical_plan "$WORK/add" "$WORK/rem")
+    digest=$(printf '%s\n' "$plan" | sha256sum | cut -d' ' -f1)
+    count=$(grep -c . "$WORK/add" || true)
+    rem_count=$(grep -c . "$WORK/rem" || true)
+    download_bytes=$(cat "$WORK/bytes")
     status=available
-    ((count)) || status=up-to-date
-    printf '%s\n' "$list" > "$LIST"
-    printf '{"status":"%s","count":%s,"removal_count":0,"packages":%s,"removals":[],"checked_seconds":%s,"review_sha256":"%s","predicted":%s}' \
-        "$status" "$count" "$(head -64 <<<"$list" | grep . | json_rows)" "$(now)" "$digest" "$(predicted "$list")" > "$REVIEW"
+    ((count + rem_count)) || status=up-to-date
+    printf '%s\n' "$plan" > "$LIST"
+    adds=$(cat "$WORK/add")
+    rems=$(cat "$WORK/rem")
+    printf '{"status":"%s","count":%s,"removal_count":%s,"download_bytes":%s,"packages":%s,"removals":%s,"checked_seconds":%s,"review_sha256":"%s","predicted":%s}' \
+        "$status" "$count" "$rem_count" "$download_bytes" \
+        "$(head -64 "$WORK/add" | json_rows)" \
+        "$(head -64 "$WORK/rem" | json_rows)" \
+        "$(now)" "$digest" "$(predicted "$adds"$'\n'"$rems")" > "$REVIEW"
     publish
+}
+
+# The locked pre-transaction boundary rechecks the resolved additions and
+# removals as well as both database fingerprints. NeedsTargets cannot authorize
+# this set: hosts may exclude package paths with NoExtract.
+write_verify_hook() {
+    local hookdir=$1 sync_sha=$2 local_sha=$3 reviewed=$4
+    install -d -m755 "$hookdir"
+    cat > "$hookdir/verify-review" <<EOF
+#!/usr/bin/bash
+set -euo pipefail
+export LC_ALL=C
+STATE=$STATE
+shopt -s nullglob
+dbs=("$DB"/sync/*.db)
+if ((\${#dbs[@]} == 0)); then
+    actual_sync=empty
+else
+    actual_sync=\$(sha256sum -- "\${dbs[@]}" | LC_ALL=C sort | sha256sum | cut -d' ' -f1)
+fi
+if [[ "\$actual_sync" != "$sync_sha" ]]; then
+    echo "enzimos-host-update: review-changed" >&2
+    exit 1
+fi
+actual_local=\$("$PACMAN" -Q --dbpath "$DB" 2>/dev/null | LC_ALL=C sort | sha256sum | cut -d' ' -f1)
+if [[ "\$actual_local" != "$local_sha" ]]; then
+    echo "enzimos-host-update: review-changed" >&2
+    exit 1
+fi
+EOF
+    printf 'exec %q review_only %q\n' "$0" "$reviewed" >> "$hookdir/verify-review"
+    chmod 755 "$hookdir/verify-review"
+    cat > "$hookdir/00-enzimos-host-verify.hook" <<EOF
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Verifying reviewed system update...
+When = PreTransaction
+Exec = $hookdir/verify-review
+AbortOnFail
+EOF
 }
 
 apply() {
@@ -123,14 +232,17 @@ apply() {
         job failed none '"review-changed"'
         exit 1
     fi
-    local list output code names reasons activation result
+    WORK=$(mktemp -d "$STATE/apply.XXXXXX")
+    trap cleanup EXIT
+    local list actual output code names activation result sync_sha local_sha
     list=$(cat "$LIST")
     job running downloading null
     if ! output=$("$PACMAN" -Sy --noprogressbar 2>&1); then
         job failed none "\"$(tail -1 <<<"$output" | clean)\""
         exit 1
     fi
-    if [[ $("$PACMAN" -Qu 2>/dev/null | awk '$3 == "->" {print $1, $4}' | sort -u) != "$list" ]]; then
+    actual=''
+    if ! actual=$(review_only "$list"); then
         job failed none '"review-changed"'
         exit 1
     fi
@@ -138,19 +250,29 @@ apply() {
         job complete none '"nothing-to-do"'
         exit 0
     fi
-    if ! output=$("$PACMAN" -Suw --noconfirm --noprogressbar 2>&1); then
+    sync_sha=$(sync_fingerprint "$DB/sync")
+    local_sha=$(local_fingerprint)
+    write_verify_hook "$WORK/hooks" "$sync_sha" "$local_sha" "$list"
+    if ! output=$("$PACMAN" -Suw --noconfirm --noprogressbar --hookdir "$WORK/hooks" 2>&1); then
         job failed none "\"$(grep -Ei 'error|conflict' <<<"$output" | tail -1 | clean)\""
         exit 1
     fi
     job running installing null
     code=0
-    output=$("$PACMAN" -Su --noconfirm --noprogressbar 2>&1) || code=$?
+    output=$("$PACMAN" -Su --noconfirm --noprogressbar --hookdir "$WORK/hooks" 2>&1) || code=$?
     if ((code)); then
-        job failed none "\"$(grep -Ei 'error|conflict|manual' <<<"$output" | tail -1 | clean)\""
+        if grep -q 'enzimos-host-update: review-changed' <<<"$output"; then
+            job failed none '"review-changed"'
+        else
+            local message
+            message=$(grep -Ei 'error|conflict|manual' <<<"$output" | tail -1 || true)
+            [[ -n $message ]] || message=$(tail -1 <<<"$output")
+            job failed none "\"$(clean <<<"$message")\""
+        fi
         exit 1
     fi
     job running finishing null
-    names=$list
+    names=$(awk 'NF >= 3 {print $2, $3}' <<<"$list")
     activation=$(predicted "$names")
     if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
         activation='{"action":"restart","reason":"kernel"}'
@@ -162,15 +284,32 @@ apply() {
     esac
     now > "$STATE/last-applied"
     [[ $activation == null ]] || activation=${activation%\}}',"applied_seconds":'"$(now)"'}'
-    printf '{"status":"up-to-date","count":0,"removal_count":0,"packages":[],"removals":[],"checked_seconds":%s,"review_sha256":null,"predicted":null}' \
+    printf '{"status":"up-to-date","count":0,"removal_count":0,"download_bytes":0,"packages":[],"removals":[],"checked_seconds":%s,"review_sha256":null,"predicted":null}' \
         "$(now)" > "$REVIEW"
     rm -f "$LIST"
     job complete none "\"$result\"" ",\"activation\":$activation"
+}
+
+review_only() {
+    local reviewed=$1 raw actual
+    WORK=$(mktemp -d "$STATE/verify.XXXXXX")
+    if ! raw=$("$PACMAN" -Sup --noconfirm --debug --print-format 'ADD %n %v %s' 2>&1); then
+        printf 'review resolution failed\n' >&2
+        return 1
+    fi
+    parse_plan "$DB" "$raw" "$WORK/add" "$WORK/rem" "$WORK/bytes"
+    actual=$(canonical_plan "$WORK/add" "$WORK/rem")
+    if [[ $actual != "$reviewed" ]]; then
+        echo "enzimos-host-update: review-changed" >&2
+        return 1
+    fi
+    printf '%s\n' "$actual"
 }
 
 install -d -m755 "$STATE"
 case ${1:-} in
     check) check ;;
     apply) apply "${2:-}" ;;
+    review_only) review_only "${2:-}" ;;
     *) echo "usage: host-update check | apply REVIEW_SHA256" >&2; exit 2 ;;
 esac

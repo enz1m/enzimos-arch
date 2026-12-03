@@ -1,16 +1,43 @@
 #!/usr/bin/env bash
-# The Settings update worker reviews a full upgrade, applies only that review
-# and reports the restart a kernel update needs. Pacman is a stub here.
+# The Settings update worker reviews a full upgrade (including removals and
+# download size), applies only that review, verifies under Pacman's lock via
+# PreTransaction hook, and reports the restart a kernel update needs.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/db/local" "$work/db/sync" "$work/bin"
+printf 'db-v1' > "$work/db/sync/core.db"
 cat > "$work/bin/pacman" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$PACMAN_LOG"
 case $* in
-    *-Qu*) printf '%s\n' "${PACMAN_UPGRADES:-}" ;;
-    *-Su\ --noconfirm*) [[ -z ${PACMAN_FAIL:-} ]] || { echo "error: failed to commit transaction (conflicting files)" >&2; exit 1; } ;;
+    *-Sup*)
+        printf '%s\n' "${PACMAN_PLAN:-}"
+        ;;
+    *-Q\ --dbpath*)
+        printf '%s\n' "${PACMAN_LOCAL:-old-pkg 1.0-1}"
+        ;;
+    *-Su\ --noconfirm* | *-Suw\ --noconfirm*)
+        hookdir=""
+        prev=""
+        for arg in "$@"; do
+            if [[ $prev == --hookdir ]]; then hookdir=$arg; fi
+            prev=$arg
+        done
+        if [[ -n ${PACMAN_MUTATE_BEFORE_COMMIT:-} ]]; then
+            if [[ ${1:-} == -Suw ]]; then
+                printf 'db-v2' > "$ENZIMOS_HOST_UPDATES_DB/sync/core.db"
+                exit 0
+            fi
+            printf 'db-v2' > "$ENZIMOS_HOST_UPDATES_DB/sync/core.db"
+            PACMAN_PLAN=$'ADD firefox 147.0-2 50000000\nADD linux 7.3.7.arch1-1 100000000\nADD new-pkg 2.0-1 1000000'
+            export PACMAN_PLAN
+        fi
+        if [[ -n $hookdir && -x $hookdir/verify-review ]]; then
+            "$hookdir/verify-review" || exit 1
+        fi
+        [[ -z ${PACMAN_FAIL:-} ]] || { echo "error: failed to commit transaction (conflicting files)" >&2; exit 1; }
+        ;;
 esac
 STUB
 chmod +x "$work/bin/pacman"
@@ -20,9 +47,16 @@ worker=$here/packaging/enzimos-host-update
 status=$work/state/status.json
 json() { python3 -c "import json,sys; v=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))" "$status" "$1"; }
 
-export PACMAN_UPGRADES=$'firefox 146.0-1 -> 147.0-1\nlinux 7.3.6.arch1-2 -> 7.3.7.arch1-1'
+export PACMAN_LOCAL=$'firefox 146.0-1\nlinux 7.3.6.arch1-2\nold-pkg 1.0-1'
+export PACMAN_PLAN=$'debug: adding \x27old-pkg\x27 to remove list\nADD firefox 147.0-1 50000000\nADD linux 7.3.7.arch1-1 100000000\nADD new-pkg 2.0-1 1000000'
+export PACMAN_HOOK_TARGETS=$'firefox\nlinux\nnew-pkg\nold-pkg'
+
 "$worker" check
-[[ $(json 'v["review"]["status"]') == available && $(json 'v["review"]["count"]') == 2 ]]
+[[ $(json 'v["review"]["status"]') == available ]]
+[[ $(json 'v["review"]["count"]') == 3 ]]
+[[ $(json 'v["review"]["removal_count"]') == 1 ]]
+[[ $(json 'v["review"]["removals"][0]["name"]') == old-pkg ]]
+[[ $(json 'v["review"]["download_bytes"]') == 151000000 ]]
 [[ $(json 'v["review"]["predicted"]["reason"]') == kernel ]]
 digest=$(json 'v["review"]["review_sha256"]')
 ! grep -q -- '-Su ' "$PACMAN_LOG" || { echo "FAIL: check wrote packages"; exit 1; }
@@ -31,9 +65,15 @@ digest=$(json 'v["review"]["review_sha256"]')
 [[ $(json 'v["job"]["result"]') == review-changed ]]
 "$worker" apply '../../etc' && exit 1
 
-PACMAN_UPGRADES=$'firefox 146.0-1 -> 147.0-2\nlinux 7.3.6.arch1-2 -> 7.3.7.arch1-1' "$worker" apply "$digest" &&
+PACMAN_PLAN=$'ADD firefox 147.0-2 50000000\nADD linux 7.3.7.arch1-1 100000000' "$worker" apply "$digest" &&
     { echo "FAIL: changed mirror set applied"; exit 1; }
 [[ $(json 'v["job"]["result"]') == review-changed ]]
+
+# A concurrent sync DB change between re-check and commit is caught by the PreTransaction hook.
+PACMAN_MUTATE_BEFORE_COMMIT=1 "$worker" apply "$digest" &&
+    { echo "FAIL: mid-gap sync change was not caught by hook"; exit 1; }
+[[ $(json 'v["job"]["result"]') == review-changed ]]
+printf 'db-v1' > "$work/db/sync/core.db"
 
 PACMAN_FAIL=1 "$worker" apply "$digest" && exit 1
 [[ $(json 'v["job"]["phase"]') == failed && $(json 'v["job"]["result"]') == *conflicting* ]]
@@ -43,6 +83,6 @@ PACMAN_FAIL=1 "$worker" apply "$digest" && exit 1
 [[ $(json 'v["review"]["status"]') == up-to-date && $(json 'v["last_applied_seconds"] > 0') == True ]]
 python3 -m json.tool "$status" > /dev/null
 
-PACMAN_UPGRADES='' "$worker" check
-[[ $(json 'v["review"]["status"]') == up-to-date ]]
+PACMAN_PLAN='' "$worker" check
+[[ $(json 'v["review"]["status"]') == up-to-date && $(json 'v["review"]["download_bytes"]') == 0 ]]
 echo PASS
