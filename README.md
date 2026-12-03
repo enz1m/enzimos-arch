@@ -25,6 +25,11 @@ sudo ./enzimos-try remove
 sudo ./enzimos-try remove --purge-user-data   # also delete enzUI's own settings
 ```
 
+Settings › Updates uses `enzimos-host-updates`: checking resolves a full
+upgrade against private copies of the sync databases, and installing asks for
+an administrator and runs the host's own `pacman -Syu` only when the result
+still matches the reviewed package set. Restore points are not offered here.
+
 `install` adds the `[enzimos]` pacman repository and its key, requires signed
 package and database files, completes
 `pacman -Syu`, and then installs the chosen meta-packages from the same

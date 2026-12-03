@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Check for system updates for Settings
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/enzimos-host-updates/host-update check
+Nice=10
+PrivateTmp=yes
+TimeoutStartSec=30min

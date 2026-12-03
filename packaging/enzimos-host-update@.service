@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Install reviewed system updates from Settings
+After=network-online.target
+Wants=network-online.target
+Conflicts=enzimos-host-update-check.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/enzimos-host-updates/host-update apply %i
+KillMode=mixed
+TimeoutStartSec=4h

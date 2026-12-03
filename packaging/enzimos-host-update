@@ -1,0 +1,176 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: MIT
+# Fixed root worker behind Settings › Updates on Arch systems with the enzimOS
+# desktop: `check` reviews a full upgrade against private sync databases,
+# `apply DIGEST` runs the host's own `pacman -Syu` only for that reviewed set.
+# It takes no other input and uses the host's pacman.conf, mirrors and keyring.
+set -euo pipefail
+export LC_ALL=C
+umask 022
+STATE=${ENZIMOS_HOST_UPDATES_STATE:-/var/lib/enzimos-host-updates}
+PACMAN=${ENZIMOS_HOST_UPDATES_PACMAN:-/usr/bin/pacman}
+DB=${ENZIMOS_HOST_UPDATES_DB:-/var/lib/pacman}
+STATUS=$STATE/status.json
+REVIEW=$STATE/review.json
+LIST=$STATE/review.list
+
+now() { date +%s; }
+boot_id() { tr -d '\n' < /proc/sys/kernel/random/boot_id; }
+# Package names and versions use a fixed character set; anything else is dropped.
+clean() { tr -cd 'A-Za-z0-9@._+:~ ()/,-' | cut -c1-"${1:-300}"; }
+json_rows() {
+    local first=1 name version
+    printf '['
+    while read -r name version; do
+        ((first)) || printf ','
+        first=0
+        printf '{"name":"%s","version":"%s"}' "$(clean 160 <<<"$name")" "$(clean 160 <<<"$version")"
+    done
+    printf ']'
+}
+field() { sed -n "s/.*\"$1\":\"\\([^\"]*\\)\".*/\\1/p" "$2" 2>/dev/null | head -1; }
+number() { sed -n "s/.*\"$1\":\\([0-9][0-9]*\\).*/\\1/p" "$2" 2>/dev/null | head -1; }
+
+# Status keeps the latest review, the latest job and the last successful update.
+publish() {
+    local review job applied tmp
+    review=$(cat "$REVIEW" 2>/dev/null || echo null)
+    job=${1:-$(sed -n 's/^job=//p' "$STATE/job" 2>/dev/null || true)}
+    [[ -n $job ]] || job=null
+    applied=$(cat "$STATE/last-applied" 2>/dev/null || echo null)
+    tmp=$(mktemp "$STATE/.status.XXXXXX")
+    printf '{"schema":1,"mode":"host","review":%s,"job":%s,"last_applied_seconds":%s}\n' \
+        "$review" "$job" "$applied" > "$tmp"
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$STATUS"
+}
+job() {
+    local phase=$1 stage=$2 result=$3 extra=${4:-}
+    local body
+    body=$(printf '{"phase":"%s","stage":"%s","result":%s,"review_sha256":"%s","boot_id":"%s","pid":%s,"utc_seconds":%s%s}' \
+        "$phase" "$stage" "$result" "${DIGEST:-}" "$(boot_id)" "$$" "$(now)" "$extra")
+    printf 'job=%s\n' "$body" > "$STATE/job"
+    publish "$body"
+}
+
+managed_refusal() {
+    if [[ -e /usr/lib/enzimos-native/enzimos-policy ]]; then
+        echo "enzimOS installations update through the system service" >&2
+        exit 3
+    fi
+}
+
+# Resolve the full upgrade in a private copy of the sync databases.
+resolve() {
+    local work=$1
+    # Pacman's DownloadUser must traverse to the private sync directory.
+    chmod 755 "$work"
+    install -d -m755 "$work/db" "$work/db/sync"
+    ln -s "$DB/local" "$work/db/local"
+    cp -a "$DB/sync/." "$work/db/sync/" 2>/dev/null || true
+    "$PACMAN" -Sy --dbpath "$work/db" --logfile /dev/null --noprogressbar >/dev/null
+    "$PACMAN" -Qu --dbpath "$work/db" 2>/dev/null | awk '$3 == "->" {print $1, $4}' | sort -u
+}
+
+predicted() {
+    local names=$1
+    if grep -Eq '^(linux|linux-lts|linux-zen|linux-hardened|linux-rt|linux-firmware[a-z0-9-]*|[a-z]+-ucode|systemd|mkinitcpio|cryptsetup) ' <<<"$names"; then
+        printf '{"action":"restart","reason":"%s"}' "$(reason "$names")"
+    elif grep -Eq '^(enzui-desktop|enz-hyprland|mesa|xdg-desktop-portal[a-z0-9-]*) ' <<<"$names"; then
+        printf '{"action":"sign-out","reason":"desktop"}'
+    else
+        printf 'null'
+    fi
+}
+reason() {
+    if grep -Eq '^(linux|linux-lts|linux-zen|linux-hardened|linux-rt) ' <<<"$1"; then echo kernel
+    elif grep -Eq '^(linux-firmware[a-z0-9-]*|[a-z]+-ucode) ' <<<"$1"; then echo firmware
+    else echo startup; fi
+}
+
+# The private database links the live local database; drop the link first.
+cleanup() {
+    rm -f -- "$WORK/db/local"
+    rm -r --one-file-system -- "$WORK"
+}
+
+check() {
+    managed_refusal
+    local list digest count status
+    WORK=$(mktemp -d "$STATE/check.XXXXXX")
+    trap cleanup EXIT
+    if ! list=$(resolve "$WORK"); then
+        printf '{"status":"failed","count":0,"removal_count":0,"packages":[],"removals":[],"checked_seconds":%s,"review_sha256":null,"predicted":null}' \
+            "$(now)" > "$REVIEW"
+        publish
+        exit 1
+    fi
+    digest=$(printf '%s\n' "$list" | sha256sum | cut -d' ' -f1)
+    count=$(grep -c . <<<"$list" || true)
+    status=available
+    ((count)) || status=up-to-date
+    printf '%s\n' "$list" > "$LIST"
+    printf '{"status":"%s","count":%s,"removal_count":0,"packages":%s,"removals":[],"checked_seconds":%s,"review_sha256":"%s","predicted":%s}' \
+        "$status" "$count" "$(head -64 <<<"$list" | grep . | json_rows)" "$(now)" "$digest" "$(predicted "$list")" > "$REVIEW"
+    publish
+}
+
+apply() {
+    managed_refusal
+    DIGEST=$1
+    [[ $DIGEST =~ ^[0-9a-f]{64}$ ]] || { echo "invalid review" >&2; exit 2; }
+    if [[ $(field review_sha256 "$REVIEW") != "$DIGEST" ]]; then
+        job failed none '"review-changed"'
+        exit 1
+    fi
+    local list output code names reasons activation result
+    list=$(cat "$LIST")
+    job running downloading null
+    if ! output=$("$PACMAN" -Sy --noprogressbar 2>&1); then
+        job failed none "\"$(tail -1 <<<"$output" | clean)\""
+        exit 1
+    fi
+    if [[ $("$PACMAN" -Qu 2>/dev/null | awk '$3 == "->" {print $1, $4}' | sort -u) != "$list" ]]; then
+        job failed none '"review-changed"'
+        exit 1
+    fi
+    if [[ -z $list ]]; then
+        job complete none '"nothing-to-do"'
+        exit 0
+    fi
+    if ! output=$("$PACMAN" -Suw --noconfirm --noprogressbar 2>&1); then
+        job failed none "\"$(grep -Ei 'error|conflict' <<<"$output" | tail -1 | clean)\""
+        exit 1
+    fi
+    job running installing null
+    code=0
+    output=$("$PACMAN" -Su --noconfirm --noprogressbar 2>&1) || code=$?
+    if ((code)); then
+        job failed none "\"$(grep -Ei 'error|conflict|manual' <<<"$output" | tail -1 | clean)\""
+        exit 1
+    fi
+    job running finishing null
+    names=$list
+    activation=$(predicted "$names")
+    if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
+        activation='{"action":"restart","reason":"kernel"}'
+    fi
+    case $activation in
+        *restart*) result=applied-restart ;;
+        *sign-out*) result=applied-sign-out ;;
+        *) result=applied ;;
+    esac
+    now > "$STATE/last-applied"
+    [[ $activation == null ]] || activation=${activation%\}}',"applied_seconds":'"$(now)"'}'
+    printf '{"status":"up-to-date","count":0,"removal_count":0,"packages":[],"removals":[],"checked_seconds":%s,"review_sha256":null,"predicted":null}' \
+        "$(now)" > "$REVIEW"
+    rm -f "$LIST"
+    job complete none "\"$result\"" ",\"activation\":$activation"
+}
+
+install -d -m755 "$STATE"
+case ${1:-} in
+    check) check ;;
+    apply) apply "${2:-}" ;;
+    *) echo "usage: host-update check | apply REVIEW_SHA256" >&2; exit 2 ;;
+esac

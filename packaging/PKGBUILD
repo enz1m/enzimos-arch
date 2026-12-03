@@ -1,20 +1,30 @@
 # SPDX-License-Identifier: MIT
 # Select the enzimOS components provided by tools/build-repo.
 pkgbase=enzimos-meta
-pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzimos-flatpak-remote)
+pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzimos-flatpak-remote enzimos-host-updates)
 pkgver=0.1.0
-pkgrel=6
+pkgrel=7
 arch=('any')
 url='https://github.com/enz1m'
 license=('MIT')
-source=('enzimos.flatpakrepo')
-sha256sums=('d9628aee0aaca7826c9410719b1d72daefe9d55ffc9a813c831b7ff7979c89ff')
+source=('enzimos.flatpakrepo'
+        'enzimos-host-update'
+        'enzimos-host-update-check.service'
+        'enzimos-host-update@.service'
+        '50-enzimos-host-updates.rules'
+        'enzimos-host-updates.conf')
+sha256sums=('d9628aee0aaca7826c9410719b1d72daefe9d55ffc9a813c831b7ff7979c89ff'
+            'd7d85487ea6e671ce4d93fd4ab6cd0aae86e87cab8862c0951771fd85411507a'
+            'af513f83e715f3f12f6957b3d2124bac63824aa2539099199ec934ceb5580c8f'
+            '273c7cd0764ba8f43ccf289f650feabce2c7afc3e3356ae078716455288b462f'
+            'c323a0c50ff52de881624e0abf23a07a525b978cfe07fb7c9402986640c6aeea'
+            '7f94fc42a09538a5c499da812c293f3c4b89cbbaf8b2923b121cb3caa76951d4')
 
 package_enzimos-desktop() {
     pkgdesc='enzimOS desktop (enzUI session, Settings, Files, Terminal, Store) as an extra session'
     depends=('enzui-desktop' 'enzimos-files' 'enzimos-terminal' 'enzimos-store'
              'enzimos-app-permissions' 'enzimos-background-apps' 'enzui-mcp-center'
-             'enzimos-phone-link' 'flatpak' 'xdg-desktop-portal' 'polkit')
+             'enzimos-phone-link' 'enzimos-host-updates' 'flatpak' 'xdg-desktop-portal' 'polkit')
     optdepends=('enzimos-flatpak-remote: optional enzimOS Flatpak app repository'
                 'enzimos-apps: Text and Task Manager'
                 'enzimos-ai: on-device assistant and voice typing'
@@ -45,4 +55,17 @@ package_enzimos-flatpak-remote() {
     depends=('flatpak')
     # Flatpak adds remotes from this folder for system installations.
     install -Dm644 "$srcdir/enzimos.flatpakrepo" "$pkgdir/etc/flatpak/remotes.d/enzimos.flatpakrepo"
+}
+
+package_enzimos-host-updates() {
+    pkgdesc='System updates in Settings through the host pacman, with administrator approval'
+    depends=('pacman' 'polkit' 'systemd')
+    install -Dm755 "$srcdir/enzimos-host-update" "$pkgdir/usr/lib/enzimos-host-updates/host-update"
+    install -Dm644 "$srcdir/enzimos-host-update-check.service" \
+        "$pkgdir/usr/lib/systemd/system/enzimos-host-update-check.service"
+    install -Dm644 "$srcdir/enzimos-host-update@.service" \
+        "$pkgdir/usr/lib/systemd/system/enzimos-host-update@.service"
+    install -Dm644 "$srcdir/50-enzimos-host-updates.rules" \
+        "$pkgdir/usr/share/polkit-1/rules.d/50-enzimos-host-updates.rules"
+    install -Dm644 "$srcdir/enzimos-host-updates.conf" "$pkgdir/usr/lib/tmpfiles.d/enzimos-host-updates.conf"
 }

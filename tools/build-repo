@@ -57,7 +57,8 @@ def rows(value):
         for item in value:
             yield from rows(item)
 
-META_PACKAGES = {'enzimos-desktop', 'enzimos-apps', 'enzimos-ai', 'enzimos-flatpak-remote'}
+META_PACKAGES = {'enzimos-desktop', 'enzimos-apps', 'enzimos-ai', 'enzimos-flatpak-remote',
+                 'enzimos-host-updates'}
 OPTIONAL_COMPONENTS = {'enzimos-calendar', 'enzimos-mail', 'enzimos-music', 'enzimos-photos', 'enzimos-reader'}
 
 

@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: MIT
+// Settings starts the fixed update units; installing asks for an administrator.
+polkit.addRule(function(action, subject) {
+    if (action.id != "org.freedesktop.systemd1.manage-units" ||
+        action.lookup("verb") != "start" || !subject.local || !subject.active) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    var unit = action.lookup("unit");
+    if (unit == "enzimos-host-update-check.service") {
+        return polkit.Result.YES;
+    }
+    if (/^enzimos-host-update@[0-9a-f]{64}\.service$/.test(unit)) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

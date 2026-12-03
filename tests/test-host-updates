@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# The Settings update worker reviews a full upgrade, applies only that review
+# and reports the restart a kernel update needs. Pacman is a stub here.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/db/local" "$work/db/sync" "$work/bin"
+cat > "$work/bin/pacman" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$PACMAN_LOG"
+case $* in
+    *-Qu*) printf '%s\n' "${PACMAN_UPGRADES:-}" ;;
+    *-Su\ --noconfirm*) [[ -z ${PACMAN_FAIL:-} ]] || { echo "error: failed to commit transaction (conflicting files)" >&2; exit 1; } ;;
+esac
+STUB
+chmod +x "$work/bin/pacman"
+export ENZIMOS_HOST_UPDATES_STATE=$work/state ENZIMOS_HOST_UPDATES_PACMAN=$work/bin/pacman
+export ENZIMOS_HOST_UPDATES_DB=$work/db PACMAN_LOG=$work/pacman.log
+worker=$here/packaging/enzimos-host-update
+status=$work/state/status.json
+json() { python3 -c "import json,sys; v=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))" "$status" "$1"; }
+
+export PACMAN_UPGRADES=$'firefox 146.0-1 -> 147.0-1\nlinux 7.3.6.arch1-2 -> 7.3.7.arch1-1'
+"$worker" check
+[[ $(json 'v["review"]["status"]') == available && $(json 'v["review"]["count"]') == 2 ]]
+[[ $(json 'v["review"]["predicted"]["reason"]') == kernel ]]
+digest=$(json 'v["review"]["review_sha256"]')
+! grep -q -- '-Su ' "$PACMAN_LOG" || { echo "FAIL: check wrote packages"; exit 1; }
+
+"$worker" apply "$(printf 'f%.0s' {1..64})" && { echo "FAIL: unreviewed digest applied"; exit 1; }
+[[ $(json 'v["job"]["result"]') == review-changed ]]
+"$worker" apply '../../etc' && exit 1
+
+PACMAN_UPGRADES=$'firefox 146.0-1 -> 147.0-2\nlinux 7.3.6.arch1-2 -> 7.3.7.arch1-1' "$worker" apply "$digest" &&
+    { echo "FAIL: changed mirror set applied"; exit 1; }
+[[ $(json 'v["job"]["result"]') == review-changed ]]
+
+PACMAN_FAIL=1 "$worker" apply "$digest" && exit 1
+[[ $(json 'v["job"]["phase"]') == failed && $(json 'v["job"]["result"]') == *conflicting* ]]
+
+"$worker" apply "$digest"
+[[ $(json 'v["job"]["result"]') == applied-restart && $(json 'v["job"]["activation"]["reason"]') == kernel ]]
+[[ $(json 'v["review"]["status"]') == up-to-date && $(json 'v["last_applied_seconds"] > 0') == True ]]
+python3 -m json.tool "$status" > /dev/null
+
+PACMAN_UPGRADES='' "$worker" check
+[[ $(json 'v["review"]["status"]') == up-to-date ]]
+echo PASS
