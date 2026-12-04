@@ -57,6 +57,8 @@ jobs:
             # Reminder fixtures create their own user namespace and proc mount.
             sandbox_options=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined
                              --security-opt systempaths=unconfined)
+            # The runner's AppArmor policy otherwise drops capabilities inside new user namespaces.
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges "${sandbox_options[@]}" \
             --mount "type=bind,source=$output,target=/output" "native-builder:$APP"
