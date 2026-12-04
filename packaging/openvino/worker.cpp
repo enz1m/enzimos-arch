@@ -90,7 +90,7 @@ static Json generate(const std::filesystem::path& model, const std::string& devi
     auto properties = cache_properties(device);
     if (device == "NPU") {
         properties["MAX_PROMPT_LEN"] = 1024;
-        properties["MIN_RESPONSE_LEN"] = 128;
+        properties["MIN_RESPONSE_LEN"] = 256;
     }
     Pipeline pipeline(model, device, properties);
     const auto load_ms = elapsed_ms(started);
@@ -170,7 +170,7 @@ static int serve(const std::filesystem::path& model, const std::string& device,
     auto properties = cache_properties(device);
     if (device == "NPU") {
         properties["MAX_PROMPT_LEN"] = static_cast<int>(context);
-        properties["MIN_RESPONSE_LEN"] = 128;
+        properties["MIN_RESPONSE_LEN"] = 256;
     }
     ov::genai::VLMPipeline pipeline(model, device, properties);
     auto tokenizer = pipeline.get_tokenizer();
@@ -198,15 +198,16 @@ static int serve(const std::filesystem::path& model, const std::string& device,
             history.set_extra_context(JsonContainer::from_json_string("{\"enable_thinking\":false}"));
             auto config = pipeline.get_generation_config();
             const auto max_tokens = body.at("max_tokens").template get<size_t>();
-            if (max_tokens < 1 || max_tokens > (device == "NPU" ? 128 : 512) || max_tokens >= context) {
+            if (max_tokens < 1 || max_tokens > (device == "NPU" ? 256 : 512) || max_tokens >= context) {
                 throw std::invalid_argument("invalid output limit");
             }
             const auto prompt = tokenizer.apply_chat_template(history, true);
             const auto encoded = tokenizer.encode(prompt, ov::genai::add_special_tokens(false));
             // Reserve visual tokens before submitting the multimodal prompt.
             const size_t visual_tokens = images.empty() ? 0 : (device == "NPU" ? 768 : 2048);
-            if (max_tokens + visual_tokens >= context
-                || encoded.input_ids.get_size() > context - max_tokens - visual_tokens) {
+            const auto prompt_capacity = device == "NPU" ? context : context - max_tokens;
+            if (visual_tokens >= prompt_capacity
+                || encoded.input_ids.get_size() > prompt_capacity - visual_tokens) {
                 throw std::invalid_argument("input exceeds context");
             }
             config.max_new_tokens = max_tokens;
