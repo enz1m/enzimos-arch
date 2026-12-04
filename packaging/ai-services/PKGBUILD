@@ -8,7 +8,7 @@ url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=842a3ab4f32b43503070ebbdb23e5a438cb4966e
+_commit=676d7b12d00658d008993f9d44e9b8f7f7fda3ac
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
