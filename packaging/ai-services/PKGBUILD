@@ -2,13 +2,13 @@
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
 pkgver=0.3.7
-pkgrel=3
+pkgrel=4
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=53808eed9f062d53c82e64866299ffdadac24874
+_commit=a43d9e301229b95295dd8342326ac5a9e8a38d07
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 

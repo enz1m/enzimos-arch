@@ -62,7 +62,7 @@ ADD_ONS = {
     'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store', 'enzimos-task-manager',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
     'enzimos-calendar', 'enzimos-mail', 'enzimos-photos', 'enzimos-reader',
-    'enzimos-openvino', 'enzimos-openvino-npu',
+    'enzimos-openvino', 'enzimos-openvino-gpu', 'enzimos-openvino-npu',
 }
 CUPS_PAIR = {'cups', 'libcups'}
 DATA = {'enzimos-iso-runtime-layout': 'runtime-layout'}

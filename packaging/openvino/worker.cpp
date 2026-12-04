@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include <openvino/genai/llm_pipeline.hpp>
 #include <openvino/genai/visual_language/pipeline.hpp>
 #include <openvino/openvino.hpp>
+#include <openvino/opsets/opset1.hpp>
 #include <openssl/evp.h>
 #include <png.h>
 #include <sndfile.h>
@@ -275,14 +277,36 @@ static int serve(const std::filesystem::path& model, const std::string& device,
     return server.listen(socket, 80) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+static Json devices() {
+    ov::Core core;
+    auto detected = core.get_available_devices();
+    Json unavailable = Json::object();
+    const auto is_npu = [](const std::string& device) {
+        return device == "NPU" || device.compare(0, 4, "NPU.") == 0;
+    };
+    if (std::any_of(detected.begin(), detected.end(), is_npu)) {
+        try {
+            auto input = std::make_shared<ov::opset1::Parameter>(ov::element::f16, ov::Shape{1, 16});
+            auto relu = std::make_shared<ov::opset1::Relu>(input);
+            auto model = std::make_shared<ov::Model>(ov::OutputVector{relu}, ov::ParameterVector{input});
+            core.compile_model(model, "NPU");
+        } catch (const std::exception& error) {
+            std::cerr << "NPU compiler probe: " << error.what() << '\n';
+            detected.erase(std::remove_if(detected.begin(), detected.end(), is_npu), detected.end());
+            unavailable["npu"] = "compiler-unavailable";
+        }
+    }
+    return {{"devices", detected}, {"runtime", ov::get_openvino_version().buildNumber},
+            {"unavailable", unavailable}};
+}
+
 int main(int argc, char** argv) try {
     Json result;
     if (argc == 3 && std::string_view(argv[1]) == "serve-onnx") {
         return serve_onnx(std::stoi(argv[2]));
     }
     if (argc == 2 && std::string_view(argv[1]) == "devices") {
-        ov::Core core;
-        result = {{"devices", core.get_available_devices()}, {"runtime", ov::get_openvino_version().buildNumber}};
+        result = devices();
     } else if (argc == 6 && std::string_view(argv[1]) == "serve-vlm") {
         const std::string device(argv[3]);
         const auto context = std::stoul(argv[5]);

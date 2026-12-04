@@ -61,7 +61,7 @@ META_PACKAGES = {'enzimos-desktop', 'enzimos-apps', 'enzimos-ai', 'enzimos-flatp
                  'enzimos-host-updates'}
 OPTIONAL_COMPONENTS = {
     'enzimos-calendar', 'enzimos-mail', 'enzimos-music', 'enzimos-photos', 'enzimos-reader',
-    'enzimos-openvino', 'enzimos-openvino-npu',
+    'enzimos-openvino', 'enzimos-openvino-gpu', 'enzimos-openvino-npu',
 }
 
 
