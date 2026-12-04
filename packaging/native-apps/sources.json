@@ -29,8 +29,8 @@
   },
   "enzimos-task-manager": {
     "repo": "task-manager",
-    "commit": "d820acee3cecf2700877c27f20e6281d0f928156",
-    "version": "0.1.11",
+    "commit": "0b18757e5ccb35de4b2cda82995a21a92db7b65c",
+    "version": "0.1.12",
     "release": 1,
     "rust": "1.99.1"
   },
