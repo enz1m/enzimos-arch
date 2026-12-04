@@ -47,8 +47,8 @@ static std::vector<float> audio_from_stdin() {
     return samples;
 }
 
-static ov::AnyMap cache_properties(const std::string& device) {
-    constexpr rlim_t maximum_blob_bytes = 512 * 1024 * 1024;
+static ov::AnyMap cache_properties(const std::string& device, rlim_t maximum_mib) {
+    const rlim_t maximum_blob_bytes = maximum_mib << 20;
     const auto* path = std::getenv("ENZIMOS_OPENVINO_CACHE");
     if ((device != "NPU" && device != "GPU") || !path || path[0] != '/') {
         return {};
@@ -63,7 +63,7 @@ static ov::AnyMap cache_properties(const std::string& device) {
 static Json transcribe(const std::filesystem::path& model, const std::string& device) {
     const auto samples = audio_from_stdin();
     const auto started = Clock::now();
-    ov::genai::ASRPipeline pipeline(model, device, cache_properties(device));
+    ov::genai::ASRPipeline pipeline(model, device, cache_properties(device, 512));
     const auto load_ms = elapsed_ms(started);
     auto config = pipeline.get_generation_config();
     if (config.lang_to_id.count("<|en|>") != 0) {
@@ -87,7 +87,7 @@ static Json generate(const std::filesystem::path& model, const std::string& devi
     }
     prompt.resize(static_cast<size_t>(count));
     const auto started = Clock::now();
-    auto properties = cache_properties(device);
+    auto properties = cache_properties(device, 3072);
     if (device == "NPU") {
         properties["MAX_PROMPT_LEN"] = 1024;
         properties["MIN_RESPONSE_LEN"] = 256;
@@ -167,7 +167,7 @@ static std::vector<ov::Tensor> prepare_messages(Json& messages) {
 
 static int serve(const std::filesystem::path& model, const std::string& device,
                  const std::string& socket, size_t context) {
-    auto properties = cache_properties(device);
+    auto properties = cache_properties(device, 3072);
     if (device == "NPU") {
         properties["MAX_PROMPT_LEN"] = static_cast<int>(context);
         properties["MIN_RESPONSE_LEN"] = 256;
