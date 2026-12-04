@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: MIT
+pkgbase=enzimos-openvino
+pkgname=(enzimos-openvino enzimos-openvino-npu)
+pkgver=2026.5.0.0
+pkgrel=2
+arch=('x86_64')
+url='https://github.com/openvinotoolkit/openvino.genai'
+license=('Apache-2.0')
+makedepends=('cpp-httplib' 'patchelf' 'libsndfile' 'libpng' 'openssl' 'opencl-icd-loader' 'libarchive')
+options=('!strip' '!debug' '!lto')
+_archive="openvino_genai_ubuntu24_${pkgver}_x86_64"
+_core_wheel=openvino-2026.5.0-23836-cp314-cp314-manylinux_2_28_x86_64.whl
+_genai_wheel=openvino_genai-2026.5.0.0-2866-cp314-cp314-manylinux_2_28_x86_64.whl
+_tokenizers_wheel=openvino_tokenizers-2026.5.0.0-py3-none-manylinux_2_28_x86_64.whl
+_driver=1.39.1
+_build=20261119-44517102376
+_driver_archive="linux-npu-driver-v${_driver}.${_build}-ubuntu2404.tar.gz"
+source=("https://storage.openvinotoolkit.org/repositories/openvino_genai/packages/2026.5/linux/$_archive.tar.gz"
+        "https://github.com/intel/linux-npu-driver/releases/download/v$_driver/$_driver_archive"
+        "https://files.pythonhosted.org/packages/da/a2/91aaafc937345a7285cf4cba505081c5eeb06b41caf4fdade8f7f6d873a9/$_core_wheel"
+        "https://files.pythonhosted.org/packages/38/83/584143adff1100449237736d5bae2a75d60c266b1392709b1c8409749bd1/$_genai_wheel"
+        "https://files.pythonhosted.org/packages/83/b7/6fa297cf8bb8cf2e08af8f02222d73b399aa7264d19819192f497c7ff075/$_tokenizers_wheel"
+        'worker.cpp' 'onnx.cpp')
+noextract=("$_driver_archive" "$_core_wheel" "$_genai_wheel" "$_tokenizers_wheel")
+sha256sums=('1c2e87919b5206625ad9d34230743ffd67cea48f0f1e1c46d8838b3a15bc6185'
+            '884a461b152281f259cd6759a8ae17a77968712b939543607360ec562d4741fc'
+            'c97e18886f1900b702e90f7e921a8dea1d4f6153b0069374e13b61b36c8f8838'
+            '9e222def4513f62e4ee0fa4f91442b8147b358395265599a0dec04e759093d3a'
+            '1ee33d81c67272b21bbb7146142cb1d5d7b69ab58ff30240927cc4d245503d46'
+            'f3a414772a6f19a7d7711c49e6890459e164e4683b60cfd3e870df6082a4810a'
+            '36a09e1d9a4a2b13801111d362bb6c95dece87499e25e6890c583b1cd10970c0')
+
+prepare() {
+    local package="intel-driver-compiler-npu_${_driver}.${_build}~ubuntu24.04_amd64.deb"
+    mkdir -p "$srcdir/compiler"
+    bsdtar -xOf "$srcdir/$_driver_archive" "./$package" > "$srcdir/compiler.deb"
+    bsdtar -xOf "$srcdir/compiler.deb" data.tar.gz > "$srcdir/compiler.tar.gz" &&
+        bsdtar -xf "$srcdir/compiler.tar.gz" -C "$srcdir/compiler"
+
+    # Use the same native libraries as the hardware qualification fixture.
+    # The wheels supply ELF libraries only. The archive supplies headers.
+    mkdir -p "$srcdir/wheels" "$srcdir/native"
+    local wheel
+    for wheel in "$_core_wheel" "$_genai_wheel" "$_tokenizers_wheel"; do
+        bsdtar -xf "$srcdir/$wheel" -C "$srcdir/wheels"
+    done
+    local wheels="$srcdir/wheels" native="$srcdir/native"
+    install -m755 -t "$native" \
+        "$wheels/openvino/libs"/libopenvino{,_ir_frontend,_onnx_frontend,_gguf_frontend}.so.2650 \
+        "$wheels/openvino/libs"/libopenvino_{intel_cpu_plugin,intel_gpu_plugin,intel_npu_plugin,auto_plugin,auto_batch_plugin,hetero_plugin}.so \
+        "$wheels/openvino/libs"/lib{tbb,hwloc}*.so* \
+        "$wheels/openvino_genai/libopenvino_genai.so.2650" \
+        "$wheels/openvino_tokenizers/lib/libopenvino_tokenizers.so"
+    ln -sfn libopenvino.so.2650 "$native/libopenvino.so"
+    ln -sfn libopenvino_genai.so.2650 "$native/libopenvino_genai.so"
+}
+
+build() {
+    local runtime="$srcdir/$_archive/runtime"
+    g++ $CPPFLAGS $CXXFLAGS -std=c++17 -pthread -ffile-prefix-map="$srcdir"=/usr/src/enzimos-openvino \
+        -I"$runtime/include" -I"$srcdir/$_archive/samples/cpp/thirdparty/nlohmann_json/include" \
+        "$srcdir/worker.cpp" "$srcdir/onnx.cpp" -L"$srcdir/native" \
+        -Wl,-rpath-link,"$srcdir/native" -Wl,-rpath,'$ORIGIN' \
+        -lopenvino_genai -lopenvino -lsndfile -lpng -lcrypto $LDFLAGS -o "$srcdir/enzimos-openvino"
+}
+
+package_enzimos-openvino() {
+    pkgdesc='OpenVINO CPU, GPU and NPU runtime and native GenAI worker for enzimOS'
+    depends=('glibc' 'libgcc' 'libstdc++' 'libsndfile' 'libpng' 'openssl' 'opencl-icd-loader')
+    optdepends=('intel-compute-runtime: Intel GPU inference'
+                'enzimos-openvino-npu: Intel NPU driver and compiler')
+    local upstream="$srcdir/$_archive" destination="$pkgdir/usr/lib/enzimos-inference/openvino"
+    install -Dm755 "$srcdir/enzimos-openvino" "$destination/enzimos-openvino"
+    cp -a "$srcdir/native/"*.so* "$destination/"
+    install -Dm644 "$upstream/runtime/lib/intel64/cache.json" "$destination/cache.json"
+    find "$destination" -type f -name '*.so*' -exec patchelf --set-rpath '$ORIGIN' {} \;
+    local licenses="$pkgdir/usr/share/licenses/$pkgname"
+    install -Dm644 -t "$licenses" "$upstream/docs/licensing/"*
+    install -Dm644 -t "$licenses/tokenizers" "$upstream/docs/openvino_tokenizers/"*
+    install -Dm644 "$upstream/runtime/3rdparty/tbb/TBB-LICENSE" "$licenses/TBB-LICENSE"
+    install -Dm644 "$upstream/samples/cpp/thirdparty/nlohmann_json/LICENSE.MIT" "$licenses/nlohmann-LICENSE"
+    install -Dm644 /usr/share/licenses/cpp-httplib/LICENSE "$licenses/cpp-httplib-LICENSE"
+    chmod -R a+rX "$destination"
+}
+
+package_enzimos-openvino-npu() {
+    pkgdesc='Intel NPU compiler paired with the enzimOS OpenVINO runtime'
+    depends=("enzimos-openvino=$pkgver-$pkgrel" "intel-npu-driver=$_driver" 'level-zero-loader' 'zstd')
+    local upstream="$srcdir/$_archive" destination="$pkgdir/usr/lib/enzimos-inference/openvino"
+    install -Dm755 -t "$destination" \
+        "$srcdir/compiler/usr/lib/x86_64-linux-gnu"/libopenvino_intel_npu_compiler{,_loader}.so \
+        "$upstream/runtime/lib/intel64/libopenvino_intel_npu_vm_runtime.so"
+    find "$destination" -type f -name '*.so' -exec patchelf --set-rpath '$ORIGIN' {} \;
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$upstream/docs/licensing/"*
+}
