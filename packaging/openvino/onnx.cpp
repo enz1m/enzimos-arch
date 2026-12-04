@@ -184,6 +184,8 @@ int serve_onnx(pid_t parent) {
                 throw std::runtime_error("invalid ONNX graph index");
             }
             save_receipt(id, request.at("save"));
+            send({{"stored", true}});
+            std::cout.flush();
         } else if (request.contains("retain")) {
             auto& cache = graphs.at(request.at("graph").get<size_t>()).compiled;
             const auto device = request.at("retain").get<std::string>();
