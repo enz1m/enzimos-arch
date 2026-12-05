@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
-pkgver=0.3.7
-pkgrel=4
+pkgver=0.3.10
+pkgrel=2
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=92aa0790de0d54a6f75747b0abfc1db8f155c05d
+_commit=3deef4f2d3a9e2aa60736bff07630c73df164a72
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
@@ -48,7 +48,7 @@ package_enzimos-inference-service() {
     local units="$pkgdir/usr/lib/systemd/user"
     install -Dm755 -t "$pkgdir/usr/bin" target/release/enzimos-inference{,-calibrate,-models,-probe}
     install -Dm644 -t "$units" deploy/enzimos-ai{.slice,-setup.service} \
-        deploy/enzimos-inference.service deploy/enzimos-model-catalog.{service,timer}
+        deploy/enzimos-inference.service deploy/enzimos-model-catalog.{service,timer} deploy/enzimos-model-catalog-schedule.service
     # Cover the desktop's background.slice override and the separately
     # packaged streaming speech unit used by existing installations.
     local service
@@ -58,7 +58,7 @@ package_enzimos-inference-service() {
     done
     install -d "$units/enzui-session.target.wants"
     local unit
-    for unit in enzimos-ai-setup.service enzimos-inference.service enzimos-model-catalog.timer; do
+    for unit in enzimos-ai-setup.service enzimos-inference.service enzimos-model-catalog-schedule.service; do
         ln -s "../$unit" "$units/enzui-session.target.wants/$unit"
     done
     install -Dm644 deploy/keys/ai-catalog-v2.gpg "$pkgdir/usr/share/enzimos/keys/ai-catalog-v2.gpg"
