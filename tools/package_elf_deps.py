@@ -15,6 +15,9 @@ from pathlib import Path, PurePosixPath
 
 DYNAMIC = re.compile(r"\((NEEDED|SONAME|RPATH|RUNPATH)\).*\[(.*)\]")
 VERSIONED = re.compile(r"(.+\.so)\.([0-9]+(?:\.[0-9]+)*)")
+# Libraries whose every exported symbol carries the upstream release as its version node,
+# mapped to the provide that names that release, so any pkgrel of the release links.
+RELEASE_SYMBOLS = {"libonnxruntime.so.1": "onnxruntime"}
 
 
 def elf(path, name):
@@ -165,6 +168,11 @@ def dependencies_for(name, bits, databases):
     fallback = owner(name, bits)
     if fallback is None or (databases and fallback not in offers(databases)):
         return ()
+    provide = RELEASE_SYMBOLS.get(name)
+    if provide:
+        release = f"{provide}={fallback.split('=', 1)[1].rsplit('-', 1)[0]}"
+        if (release in offers(databases)) if databases else installed(release):
+            return (release, fallback)
     return (fallback,)
 
 

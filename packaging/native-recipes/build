@@ -46,6 +46,11 @@ output=${NATIVE_PACKAGE_OUTPUT:-/output}
 PKGDEST="$output" makepkg --noextract --nodeps --nosign --noconfirm
 archive="$output/$package-$version-$release-x86_64.pkg.tar.zst"
 bsdtar -xf "$archive" -C "$base"
+onnxruntime_pin_matches() {
+    local node
+    node=$(nm -D --undefined-only "$1" | sed -n 's/.* OrtGetApiBase@VERS_//p')
+    [[ -n $node ]] && bsdtar -xOf "$archive" .PKGINFO | grep -Fxq "depend = onnxruntime=$node"
+}
 case "$package" in
     enzimos-llama-cpu)
         cpu="$base/usr/lib/enzimos-inference/cpu"
@@ -67,6 +72,7 @@ case "$package" in
         "$cli" --help >help.log 2>&1 || result=$?
         [[ $result -le 1 ]]
         grep -Fq -- '--tokens=' help.log
+        onnxruntime_pin_matches "$cli"
         ;;
     enzimos-whisper-cpu)
         cpu="$base/usr/lib/enzimos-inference/speech"
@@ -79,6 +85,7 @@ case "$package" in
         "$worker" >help.log 2>&1 || result=$?
         [[ $result == 2 ]]
         grep -Fxq 'usage: enzimos-streaming-speech SOCKET_PATH [VAD_MODEL]' help.log
+        onnxruntime_pin_matches "${worker%/*}/libsherpa-onnx-c-api.so"
         ;;
 esac
 sha=$(sha256sum "$archive" | cut -d ' ' -f 1)

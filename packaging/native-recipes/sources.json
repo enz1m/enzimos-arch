@@ -1,13 +1,13 @@
 {
   "enzimos-llama-cpu": {"recipe": "llama-cpu", "version": "0.1.1", "release": 3},
   "enzimos-llama-vulkan": {"recipe": "llama-vulkan", "version": "0.1.0", "release": 2},
-  "enzimos-sherpa-onnx-cpu": {"recipe": "sherpa-onnx-cpu", "version": "1.13.8", "release": 2},
+  "enzimos-sherpa-onnx-cpu": {"recipe": "sherpa-onnx-cpu", "version": "1.13.8", "release": 3},
   "enzimos-streaming-speech": {
     "recipe": "streaming-speech",
     "repo": "enzimos-inference-service",
-    "commit": "58559d8d37b184fcf17a4b36f3b42bbf3e146248",
+    "commit": "8e5473d5a1df3bfed01c6cb7e0026b2bafee4aed",
     "version": "0.1.0",
-    "release": 4
+    "release": 5
   },
   "enzimos-whisper-cpu": {"recipe": "whisper-cpu", "version": "0.1.0", "release": 2}
 }
