@@ -2,7 +2,7 @@
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
 pkgver=0.3.10
-pkgrel=4
+pkgrel=5
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
@@ -40,8 +40,9 @@ _add_elf_dependencies() {
 
 package_enzimos-inference-service() {
     pkgdesc='enzimOS local inference supervisor for chat, speech and worker-hosted AI'
-    depends=('systemd' 'curl' 'gnupg' 'enzimos-archive-keyring')
-    optdepends=('bzip2: unpack downloaded speech models'
+    depends=('systemd' 'curl' 'gnupg')
+    optdepends=('enzimos-archive-keyring: verify the legacy model catalog'
+                'bzip2: unpack downloaded speech models'
                 'enzimos-ai-onnx: ONNX Runtime for local AI workers'
                 'enzimos-openvino: OpenVINO inference on Intel hardware')
     cd enzimos-inference-service
