@@ -66,6 +66,14 @@ class Floors(unittest.TestCase):
         result = deps.requirements(objects, {"/usr/bin/tool": None}, self.db("2.44+r95+ga19add984c22-1"))
         self.assertEqual(result, {"glibc>=2.44+r78+gfcfb867c58ab-1"})
 
+    def test_an_earlier_floor_still_covers_a_newer_owner(self):
+        databases = self.db("2.44+r95+ga19add984c22-1")
+        self.owners["libc.so.6"] = "glibc=2.44+r95+ga19add984c22-1"
+        allowed = deps.dependencies_for("libc.so.6", "64", databases)
+        self.assertTrue(deps.floor_covers("glibc>=2.44+r78+gfcfb867c58ab-1", allowed, databases))
+        self.assertFalse(deps.floor_covers("glibc>=2.45-1", allowed, databases))
+        self.assertFalse(deps.floor_covers("gcc-libs>=1-1", allowed, databases))
+
 
 if __name__ == "__main__":
     unittest.main()

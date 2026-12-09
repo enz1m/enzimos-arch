@@ -213,6 +213,16 @@ def requirements(objects, paths, databases=()):
     return dependencies
 
 
+def floor_covers(declared, allowed, databases):
+    """A declared owner floor from an earlier build still covers the edge while the target meets it."""
+    package, sep, version = declared.partition(">=")
+    if not sep or f"{package}>=" not in {value.partition(">=")[0] + ">=" for value in allowed if ">=" in value}:
+        return False
+    if databases:
+        return any(vercmp(offered, version) >= 0 for offered in versions(databases).get(package, ()))
+    return installed(declared)
+
+
 def check_package(path, databases=(), audit=False):
     databases = tuple(databases)
     info, objects, paths = packaged(path)
@@ -222,6 +232,8 @@ def check_package(path, databases=(), audit=False):
     for binary, name, bits in sorted(set(external(objects, paths))):
         allowed = dependencies_for(name, bits, databases)
         matched = next((value for value in allowed if value in declared), None)
+        if matched is None:
+            matched = next((value for value in declared if floor_covers(value, allowed, databases)), None)
         expected = matched or (allowed[0] if allowed else None)
         covered = matched is not None
         if audit:
