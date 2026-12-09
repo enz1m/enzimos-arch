@@ -1,0 +1,103 @@
+name: Watch Arch testing for dependency breaks
+on:
+  schedule:
+    - cron: '27 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: arch-testing-watch
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ISSUE_TITLE: Arch testing would break enzimOS package dependencies
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Fetch the signed enzimOS databases
+        run: |
+          set -euo pipefail
+          ours="$RUNNER_TEMP/ours"
+          install -d "$ours"
+          origin=https://packages.enzim.dev
+          fingerprint=66CEB56F3018F39D2491A3B24C558611AFC55399
+          curl --fail --silent --show-error --retry 3 "$origin/enzimos-packages.asc" |
+            gpg --batch --dearmor >"$RUNNER_TEMP/repo-signing.gpg"
+          for repo in enzimos enzimos-os; do
+            for suffix in db db.sig; do
+              curl --fail --silent --show-error --retry 3 "$origin/$repo/x86_64/$repo.$suffix" \
+                -o "$ours/$repo.$suffix"
+            done
+            gpgv --status-fd 1 --keyring "$RUNNER_TEMP/repo-signing.gpg" \
+              "$ours/$repo.db.sig" "$ours/$repo.db" |
+              awk -v key="$fingerprint" '$2 == "VALIDSIG" && $NF == key {valid=1} END {exit !valid}'
+          done
+      - name: Fetch Arch's stable, testing and staging databases
+        run: |
+          set -euo pipefail
+          arch="$RUNNER_TEMP/arch"
+          for mirror in https://geo.mirror.pkgbuild.com https://london.mirror.pkgbuild.com; do
+            rm -rf "$arch"
+            install -d "$arch"
+            complete=true
+            for repo in core extra multilib core-testing extra-testing multilib-testing; do
+              curl --fail --silent --show-error --retry 3 "$mirror/$repo/os/x86_64/$repo.db" \
+                -o "$arch/$repo.db" || { complete=false; break; }
+            done
+            if "$complete"; then
+              for repo in core-staging extra-staging multilib-staging; do
+                curl --fail --silent --show-error --retry 3 "$mirror/$repo/os/x86_64/$repo.db" \
+                  -o "$arch/$repo.db" || rm -f "$arch/$repo.db"
+              done
+              printf 'Arch mirror: %s\n' "$mirror"
+              exit 0
+            fi
+          done
+          echo "No Arch mirror served every stable and testing database" >&2
+          exit 1
+      - name: Check our dependencies against each stage
+        id: check
+        run: |
+          set -euo pipefail
+          status=0
+          tools/check-arch-testing --json "$RUNNER_TEMP/findings.json" \
+            --markdown "$RUNNER_TEMP/findings.md" "$RUNNER_TEMP/ours" "$RUNNER_TEMP/arch" || status=$?
+          cat "$RUNNER_TEMP/findings.md" >>"$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            0) echo 'broken=false' >>"$GITHUB_OUTPUT" ;;
+            1) echo 'broken=true' >>"$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
+      - name: Open, update or close the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BROKEN: ${{ steps.check.outputs.broken }}
+        run: |
+          set -euo pipefail
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" \
+            --json number,title | jq -r --arg title "$ISSUE_TITLE" '[.[] | select(.title == $title)][0].number // empty')
+          body="$RUNNER_TEMP/issue.md"
+          {
+            cat "$RUNNER_TEMP/findings.md"
+            printf '\nChecked by %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } >"$body"
+          if [ "$BROKEN" = true ]; then
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body-file "$body"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Every dependency is satisfied again: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
+      - name: Fail while a stage breaks a dependency
+        if: steps.check.outputs.broken == 'true'
+        run: |
+          echo "::error::Arch stable, testing or staging leaves enzimOS package dependencies unsatisfied"
+          exit 1

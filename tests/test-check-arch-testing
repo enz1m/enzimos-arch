@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Arch testing and staging updates that would break our dependencies are reported."""
+import importlib.machinery
+import importlib.util
+import io
+import json
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+TOOL = Path(__file__).resolve().parent.parent / "tools" / "check-arch-testing"
+loader = importlib.machinery.SourceFileLoader("check_arch_testing", str(TOOL))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+checker = importlib.util.module_from_spec(spec)
+loader.exec_module(checker)
+
+
+def database(path, packages):
+    """Write a sync database: packages are (name, version, depends, provides)."""
+    with tarfile.open(path, "w:gz") as archive:
+        for name, version, depends, provides in packages:
+            body = f"%NAME%\n{name}\n\n%VERSION%\n{version}\n\n"
+            if depends:
+                body += "%DEPENDS%\n" + "\n".join(depends) + "\n\n"
+            if provides:
+                body += "%PROVIDES%\n" + "\n".join(provides) + "\n\n"
+            data = body.encode()
+            item = tarfile.TarInfo(f"{name}-{version}/desc")
+            item.size = len(data)
+            archive.addfile(item, io.BytesIO(data))
+
+
+STABLE_CORE = [
+    ("glibc", "2.44+r95+ga19add984c22-1", [], ["libc.so=6-64"]),
+    ("pacman", "7.1.0-1", [], ["libalpm.so=16-64"]),
+]
+STABLE_EXTRA = [
+    ("libjxl", "0.13.0-1", [], ["libjxl.so=0.13-64"]),
+    ("onnxruntime-cpu", "1.29.0-4", [], ["onnxruntime=1.29.0"]),
+    ("onnxruntime-cuda", "1.29.0-4", [], ["onnxruntime=1.29.0"]),
+    ("mesa", "1:26.3.1-3", [], []),
+]
+ENZIMOS = [
+    ("enzui-desktop", "0.1.0-5", ["glibc>=2.44", "libjxl.so=0.13-64", "mesa>=1:26.3.1-3"], []),
+    ("enzimos-sherpa-onnx-cpu", "1.13.8-4", ["onnxruntime=1.29.0", "glibc"], []),
+]
+ENZIMOS_OS = [
+    ("pacman", "7.1.0.r9.g54d9411-4.3", [], ["libalpm.so=16-64"]),
+    ("enzimos-rust-packages-v2", "0.2.1-59", ["libalpm.so=16-64"], []),
+]
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        self.ours, self.arch = root / "ours", root / "arch"
+        self.ours.mkdir()
+        self.arch.mkdir()
+        database(self.ours / "enzimos.db", ENZIMOS)
+        database(self.ours / "enzimos-os.db", ENZIMOS_OS)
+        database(self.arch / "core.db", STABLE_CORE)
+        database(self.arch / "extra.db", STABLE_EXTRA)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def repo(self, name, packages):
+        database(self.arch / f"{name}.db", packages)
+
+    def findings(self):
+        return {(row["package"], row["dependency"]): row
+                for row in checker.check(self.ours, self.arch)["findings"]}
+
+
+class Stages(Fixture):
+    def test_unchanged_testing_reports_nothing(self):
+        self.repo("core-testing", [("glibc", "2.44+r100+gabc-1", [], ["libc.so=6-64"])])
+        self.repo("extra-testing", [])
+        self.assertEqual(self.findings(), {})
+
+    def test_soname_bump_in_testing(self):
+        self.repo("extra-testing", [("libjxl", "0.14.0-1", [], ["libjxl.so=0.14-64"])])
+        row = self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]
+        self.assertEqual(row["breaks_in"], "testing")
+        self.assertEqual(row["scenarios"], ["enzimOS", "Arch with the add-on"])
+        self.assertIn("libjxl 0.13.0-1 (extra) provides libjxl.so=0.13-64", row["stable_offers"])
+        self.assertIn("libjxl 0.14.0-1 (extra-testing) provides libjxl.so=0.14-64", row["offers_then"])
+
+    def test_exact_pin_against_new_upstream_release(self):
+        self.repo("extra-testing", [("onnxruntime-cpu", "1.30.0-1", [], ["onnxruntime=1.30.0"])])
+        # Another variant still providing the old release does not replace the installed one.
+        row = self.findings()[("enzimos-sherpa-onnx-cpu", "onnxruntime=1.29.0")]
+        self.assertEqual(row["breaks_in"], "testing")
+        self.assertEqual(row["offers_then"][0], "onnxruntime-cpu 1.30.0-1 (extra-testing) provides onnxruntime=1.30.0")
+
+    def test_soname_dropped_from_the_installed_package(self):
+        self.repo("extra-testing", [("libjxl", "0.14.0-1", [], [])])
+        row = self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]
+        self.assertEqual(row["offers_then"], ["libjxl 0.14.0-1 (extra-testing) no longer provides libjxl.so"])
+
+    def test_floor_satisfied_by_newer_release_and_broken_by_lost_epoch(self):
+        self.repo("extra-testing", [("mesa", "1:26.4.0-1", [], [])])
+        self.assertEqual(self.findings(), {})
+        self.repo("extra-staging", [("mesa", "26.4.0-1", [], [])])
+        row = self.findings()[("enzui-desktop", "mesa>=1:26.3.1-3")]
+        self.assertEqual(row["breaks_in"], "staging")
+
+    def test_staging_reported_when_testing_is_clean(self):
+        self.repo("extra-testing", [])
+        self.repo("extra-staging", [("libjxl", "0.14.0-1", [], ["libjxl.so=0.14-64"])])
+        self.assertEqual(self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]["breaks_in"], "staging")
+
+    def test_already_broken_in_stable(self):
+        database(self.arch / "extra.db", [row for row in STABLE_EXTRA if row[0] != "libjxl"])
+        row = self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]
+        self.assertEqual(row["breaks_in"], "stable")
+        self.assertEqual(row["stable_offers"], [])
+
+    def test_our_package_shadows_arch_on_enzimos(self):
+        # enzimOS lists enzimos-os first, so Arch's newer pacman is never selected there.
+        self.repo("core-testing", [("pacman", "7.2.0-1", [], ["libalpm.so=17-64"])])
+        self.assertEqual(self.findings(), {})
+
+    def test_addon_dependency_on_a_package_only_enzimos_os_ships(self):
+        # The add-on host only configures the enzimos repository.
+        database(self.ours / "enzimos.db", ENZIMOS + [
+            ("enzimos-helper", "1-1", ["enzimos-rust-packages-v2"], [])])
+        row = self.findings()[("enzimos-helper", "enzimos-rust-packages-v2")]
+        self.assertEqual(row["breaks_in"], "stable")
+        self.assertEqual(row["scenarios"], ["Arch with the add-on"])
+
+    def test_report_and_exit_status(self):
+        self.repo("extra-testing", [("libjxl", "0.14.0-1", [], ["libjxl.so=0.14-64"])])
+        output = Path(self.directory.name) / "findings.json"
+        result = subprocess.run([str(TOOL), "--json", str(output), str(self.ours), str(self.arch)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("testing would break", result.stdout)
+        self.assertIn("not reachable: core-testing, core-staging, extra-staging", result.stdout)
+        self.assertEqual(len(json.loads(output.read_text())["findings"]), 1)
+        self.repo("extra-testing", [])
+        clean = subprocess.run([str(TOOL), str(self.ours), str(self.arch)], capture_output=True, text=True)
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+
+
+class Versions(unittest.TestCase):
+    def test_alpm_ordering(self):
+        cases = [
+            ("1.0", "1.0a", 1), ("1.0rc1", "1.0", -1), ("1.0", "1.0.0", -1),
+            ("1:1.0", "2.0", 1), ("2.44+r95+ga19-1", "2.44", 1), ("1.0", "1.0-2", 0),
+            ("1.0-1", "1.0-2", -1), ("001", "1", 0), ("1..0", "1.0", 1), ("a", "1", -1),
+            ("0.13-64", "0.14-64", -1), ("1.29.0", "1.29", 1),
+        ]
+        for left, right, expected in cases:
+            with self.subTest(left=left, right=right):
+                self.assertEqual(checker.vercmp(left, right), expected)
+
+    def test_relations(self):
+        self.assertEqual(checker.parse_relation("glibc>=2.44"), ("glibc", ">=", "2.44"))
+        self.assertEqual(checker.parse_relation("libfoo.so=1-64"), ("libfoo.so", "=", "1-64"))
+        self.assertEqual(checker.parse_relation("glibc"), ("glibc", None, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Find enzimOS package dependencies that Arch's testing or staging repositories
+would no longer satisfy.
+
+    check-arch-testing [--json FILE] [--markdown FILE] OURS ARCH
+
+OURS holds the published enzimos.db and enzimos-os.db. ARCH holds Arch sync
+databases named after their repositories: core.db, extra.db, multilib.db and,
+when available, core-testing.db, extra-testing.db, core-staging.db, ...
+
+Each stage models the packages a full upgrade would leave installed: staging
+over testing over stable, one version per package name, the first repository
+in pacman.conf order winning. enzimOS lists its own repositories before Arch's;
+an existing Arch system with the add-on lists the enzimos repository after them.
+Every dependency of our packages (library sonames, exact pins and version
+floors) must stay satisfied by each package that satisfies it in stable, once
+the stage replaces that package. The exit status is 1 when any stage
+leaves a dependency unsatisfied.
+"""
+
+import argparse
+import json
+import sys
+import tarfile
+from pathlib import Path
+
+ARCH_REPOS = ("core", "extra", "multilib")
+STAGES = ("stable", "testing", "staging")
+
+
+def records(path):
+    """Yield (name, version, depends, provides) for every package in a database."""
+    with tarfile.open(path, mode="r:*") as archive:
+        for member in archive:
+            if not member.isfile() or not member.name.endswith("/desc"):
+                continue
+            body = archive.extractfile(member).read().decode()
+            fields = {field.splitlines()[0]: field.splitlines()[1:]
+                      for field in body.split("\n\n") if field.strip()}
+            yield (fields["%NAME%"][0], fields["%VERSION%"][0],
+                   tuple(fields.get("%DEPENDS%", ())), tuple(fields.get("%PROVIDES%", ())))
+
+
+def rpmvercmp(a, b):
+    """libalpm's rpmvercmp."""
+    if a == b:
+        return 0
+    i = j = 0
+    while i < len(a) and j < len(b):
+        start_a, start_b = i, j
+        while i < len(a) and not a[i].isalnum():
+            i += 1
+        while j < len(b) and not b[j].isalnum():
+            j += 1
+        if i == len(a) or j == len(b):
+            break
+        if i - start_a != j - start_b:
+            return -1 if i - start_a < j - start_b else 1
+        end_a, end_b = i, j
+        if a[i].isdigit():
+            while end_a < len(a) and a[end_a].isdigit():
+                end_a += 1
+            while end_b < len(b) and b[end_b].isdigit():
+                end_b += 1
+            numeric = True
+        else:
+            while end_a < len(a) and a[end_a].isalpha():
+                end_a += 1
+            while end_b < len(b) and b[end_b].isalpha():
+                end_b += 1
+            numeric = False
+        if j == end_b:
+            return 1 if numeric else -1
+        one, two = a[i:end_a], b[j:end_b]
+        if numeric:
+            one, two = one.lstrip("0"), two.lstrip("0")
+            if len(one) != len(two):
+                return 1 if len(one) > len(two) else -1
+        if one != two:
+            return -1 if one < two else 1
+        i, j = end_a, end_b
+    rest_a, rest_b = a[i:], b[j:]
+    if not rest_a and not rest_b:
+        return 0
+    if (not rest_a and not rest_b[:1].isalpha()) or rest_a[:1].isalpha():
+        return -1
+    return 1
+
+
+def split_evr(value):
+    digits = 0
+    while digits < len(value) and value[digits].isdigit():
+        digits += 1
+    if value[digits:digits + 1] == ":":
+        epoch, rest = value[:digits] or "0", value[digits + 1:]
+    else:
+        epoch, rest = "0", value
+    version, dash, release = rest.rpartition("-")
+    if not dash:
+        return epoch, rest, None
+    return epoch, version, release
+
+
+def vercmp(left, right):
+    """libalpm's alpm_pkg_vercmp: the release counts only when both carry one."""
+    if left == right:
+        return 0
+    (e1, v1, r1), (e2, v2, r2) = split_evr(left), split_evr(right)
+    result = rpmvercmp(e1, e2) or rpmvercmp(v1, v2)
+    if result == 0 and r1 is not None and r2 is not None:
+        result = rpmvercmp(r1, r2)
+    return result
+
+
+def parse_relation(text):
+    """(name, operator, version) as alpm_dep_from_string splits it."""
+    for operator in (">=", "<=", "=", "<", ">"):
+        name, found, version = text.partition(operator)
+        if found:
+            return name, operator, version
+    return text, None, None
+
+
+def satisfies(version, operator, wanted):
+    if operator is None:
+        return True
+    order = vercmp(version, wanted)
+    return {">=": order >= 0, "<=": order <= 0, "=": order == 0,
+            "<": order < 0, ">": order > 0}[operator]
+
+
+class World:
+    """The packages a full upgrade would select from repositories in priority order."""
+
+    def __init__(self, databases):
+        self.packages = {}
+        for repo, path in databases:
+            for name, version, depends, provides in records(path):
+                self.packages.setdefault(name, (repo, version, depends, provides))
+        self.providers = {}
+        for name, (repo, version, _, provides) in self.packages.items():
+            self.providers.setdefault(name, []).append((name, repo, version, version))
+            for provide in provides:
+                provided, operator, value = parse_relation(provide)
+                self.providers.setdefault(provided, []).append(
+                    (name, repo, version, value if operator == "=" else None))
+
+    def satisfiers(self, dependency):
+        """Names of the packages that satisfy a dependency."""
+        name, operator, wanted = parse_relation(dependency)
+        return {package for package, _, _, offered in self.providers.get(name, ())
+                if operator is None or (offered is not None and satisfies(offered, operator, wanted))}
+
+    def unsatisfied(self, dependency, installed):
+        """Whether a full upgrade leaves the dependency unsatisfied.
+
+        A system has one of the stable satisfiers installed and the upgrade replaces it
+        with this stage's package of the same name; another provider (onnxruntime-cuda
+        for onnxruntime-cpu) is not swapped in, so every installed choice must still fit.
+        """
+        if not installed:
+            return True
+        return not installed <= self.satisfiers(dependency)
+
+    def offers(self, dependency, only=None):
+        name, _, _ = parse_relation(dependency)
+        rows = {f"{package} {version} ({repo})" if offered == version
+                else f"{package} {version} ({repo}) provides {name}={offered}"
+                if offered is not None else f"{package} {version} ({repo}) provides {name}"
+                for package, repo, version, offered in self.providers.get(name, ())
+                if only is None or package in only}
+        if only:
+            rows |= {f"{package} {self.packages[package][1]} ({self.packages[package][0]}) "
+                     f"no longer provides {name}" for package in only
+                     if package in self.packages and not any(
+                         row[0] == package for row in self.providers.get(name, ()))}
+        return sorted(rows)
+
+
+def arch_stack(directory, stage):
+    """Arch repositories for a stage, highest priority first."""
+    names = []
+    if stage == "staging":
+        names += [f"{repo}-staging" for repo in ARCH_REPOS]
+    if stage in ("testing", "staging"):
+        names += [f"{repo}-testing" for repo in ARCH_REPOS]
+    names += list(ARCH_REPOS)
+    return [(name, directory / f"{name}.db") for name in names if (directory / f"{name}.db").is_file()]
+
+
+SCENARIOS = {
+    "enzimOS": (("enzimos-os", "enzimos"), "first"),
+    "Arch with the add-on": (("enzimos",), "last"),
+}
+
+
+def check(ours, arch):
+    available = {stage: [repo for repo, _ in arch_stack(arch, stage)] for stage in STAGES}
+    findings = {}
+    for scenario, (repos, position) in SCENARIOS.items():
+        own = [(repo, ours / f"{repo}.db") for repo in repos]
+        worlds = {}
+        for stage in STAGES:
+            stack = arch_stack(arch, stage)
+            worlds[stage] = World(own + stack if position == "first" else stack + own)
+        stable = worlds["stable"]
+        for name, (repo, version, depends, _) in sorted(stable.packages.items()):
+            if repo not in repos:
+                continue
+            for dependency in depends:
+                installed = stable.satisfiers(dependency)
+                broken = [stage for stage in STAGES if worlds[stage].unsatisfied(dependency, installed)]
+                if not broken:
+                    continue
+                first = broken[0]
+                key = (name, dependency, first)
+                row = findings.setdefault(key, {
+                    "package": name, "version": version, "dependency": dependency,
+                    "breaks_in": first, "scenarios": [],
+                    "stable_offers": stable.offers(dependency),
+                    "offers_then": worlds[first].offers(dependency, installed or None),
+                })
+                row["scenarios"].append(scenario)
+    order = {stage: index for index, stage in enumerate(STAGES)}
+    rows = sorted(findings.values(), key=lambda row: (order[row["breaks_in"]], row["package"], row["dependency"]))
+    return {"repositories": available, "findings": rows}
+
+
+def markdown(result):
+    lines = ["## Arch testing and staging against enzimOS packages", ""]
+    for stage in STAGES:
+        lines.append(f"- {stage}: {', '.join(result['repositories'][stage]) or 'none'}")
+    missing = [f"{repo}-{stage}" for stage in ("testing", "staging") for repo in ("core", "extra")
+               if f"{repo}-{stage}" not in result["repositories"][stage]]
+    if missing:
+        lines.append(f"- not reachable: {', '.join(missing)}")
+    lines.append("")
+    if not result["findings"]:
+        lines.append("Every dependency of the enzimos and enzimos-os packages is satisfied in every stage.")
+        return "\n".join(lines) + "\n"
+    labels = {"stable": "already unsatisfied in stable", "testing": "testing would break",
+              "staging": "staging would break"}
+    lines += ["| Breaks | Package | Dependency | Stable offers | Then offers | Systems |",
+              "|---|---|---|---|---|---|"]
+    for row in result["findings"]:
+        lines.append("| {} | `{}` {} | `{}` | {} | {} | {} |".format(
+            labels[row["breaks_in"]], row["package"], row["version"], row["dependency"],
+            "<br>".join(row["stable_offers"]) or "nothing",
+            "<br>".join(row["offers_then"]) or "nothing",
+            ", ".join(row["scenarios"])))
+    lines += ["", "Rebuild the listed packages against the new libraries before the update reaches "
+              "stable; until then `pacman -Syu` stops on these systems."]
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--json", type=Path, help="write the findings as JSON")
+    parser.add_argument("--markdown", type=Path, help="write the findings as a Markdown report")
+    parser.add_argument("ours", type=Path)
+    parser.add_argument("arch", type=Path)
+    args = parser.parse_args()
+    for repo in ("enzimos", "enzimos-os"):
+        if not (args.ours / f"{repo}.db").is_file():
+            parser.error(f"{args.ours / (repo + '.db')} is missing")
+    for repo in ("core", "extra"):
+        if not (args.arch / f"{repo}.db").is_file():
+            parser.error(f"{args.arch / (repo + '.db')} is missing")
+    result = check(args.ours, args.arch)
+    if args.json:
+        args.json.write_text(json.dumps(result, indent=2) + "\n")
+    text = markdown(result)
+    if args.markdown:
+        args.markdown.write_text(text)
+    else:
+        sys.stdout.write(text)
+    return int(bool(result["findings"]))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

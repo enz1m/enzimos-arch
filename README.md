@@ -153,6 +153,12 @@ native apps and required services. The default `full` profile adds the
 optional AI packages. Use `tools/check-sonames` with the target
 distribution's sync databases before publishing a build.
 
+A daily workflow runs `tools/check-arch-testing` against the published
+`enzimos` and `enzimos-os` databases and Arch's stable, testing and staging
+repositories. It opens an issue when an update there would leave a library
+soname, exact pin or version floor of our packages unsatisfied, so the
+packages can be rebuilt before the update reaches stable.
+
 ## System repository
 
 The [ISO builder](https://github.com/enz1m/enzimos-build) also reads the
@@ -186,6 +192,7 @@ tests/test-display-manager
 tests/test-safeguards
 tests/test-flatpak-auto-update
 tests/test-mimeapps
+tests/test-check-arch-testing
 ```
 
 ## License
