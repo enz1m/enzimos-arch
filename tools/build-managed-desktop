@@ -74,6 +74,18 @@ def update_receipts(root, omitted, relocated, session):
         path.write_text(json.dumps(receipt, indent=2) + '\n')
 
 
+def restrict_sudoers(root):
+    # sudo owns /etc/sudoers.d as 0750; a different mode makes every upgrade warn.
+    directory = root / 'etc/sudoers.d'
+    if directory.is_symlink() or not directory.is_dir():
+        return
+    directory.chmod(0o750)
+    for rule in directory.iterdir():
+        if rule.is_symlink() or not rule.is_file():
+            raise ValueError(f'unexpected sudoers member: {rule.name}')
+        rule.chmod(0o440)
+
+
 def build(args):
     if not 1 <= args.release <= 9999 or args.output.exists():
         raise ValueError('choose a new output directory and release from 1 to 9999')
@@ -127,6 +139,7 @@ def build(args):
             1,
         ))
         update_receipts(root, omitted, relocated, session)
+        restrict_sudoers(root)
         dependencies = {*RUNTIME, *requirements(*staged(root), args.target_db)}
         if (root / 'usr/lib/enzui/enzimos-print-queue').is_file():
             dependencies.add('cups>=2:2.4.20.r93.g17f067f1-1')

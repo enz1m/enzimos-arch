@@ -88,6 +88,22 @@ def verify_managed_receipts():
         assert json.loads(recovery_receipt.read_text()) == report["recovery_compositor"]
 
 
+def verify_managed_sudoers():
+    recipe = runpy.run_path(str(Path(__file__).resolve().parent.parent / "tools/build-managed-desktop"))
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        recipe["restrict_sudoers"](root)
+        rules = root / "etc/sudoers.d"
+        rules.mkdir(parents=True, mode=0o755)
+        rule = rules / "enzimos-plymouth-handoff"
+        rule.write_text("rule\n")
+        rule.chmod(0o644)
+        recipe["restrict_sudoers"](root)
+        assert rules.stat().st_mode & 0o7777 == 0o750
+        assert rule.stat().st_mode & 0o7777 == 0o440
+
+
 if __name__ == "__main__":
     verify_desktop_dependencies()
     verify_managed_receipts()
+    verify_managed_sudoers()
