@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Outside enzUI, xdg-mime and GIO keep choosing the system's apps after the
+# enzimOS apps are installed; in enzUI the enzimOS apps are the defaults.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+for tool in xdg-mime update-desktop-database; do
+    command -v "$tool" >/dev/null || { echo "skip: $tool is not installed"; exit 0; }
+done
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+apps=$work/usr/share/applications config=$work/etc/xdg home=$work/home
+mkdir -p "$apps" "$config" "$home/.config" "$home/.local/share/applications"
+
+app() { # id types...
+    local id=$1; shift
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=sh %%f\nMimeType=%s;\n' \
+        "$id" "$(IFS=';'; echo "$*")" >"$apps/$id.desktop"
+}
+app org.gnome.Nautilus inode/directory
+app org.kde.dolphin inode/directory
+app org.gnome.TextEditor text/plain text/x-python
+app org.kde.kate text/plain text/x-python
+app org.gnome.Loupe image/png
+app vim text/plain
+printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop\ntext/plain=org.gnome.TextEditor.desktop\n' \
+    >"$apps/gnome-mimeapps.list"
+printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop\ntext/plain=org.kde.kate.desktop\n' \
+    >"$apps/kde-mimeapps.list"
+
+types=(inode/directory text/plain text/x-python image/png application/zip)
+sessions=(none sway GNOME KDE enzUI:Hyprland)
+query() { # session type
+    local desktop=()
+    [[ $1 == none ]] || desktop=(XDG_CURRENT_DESKTOP="$1")
+    env -i PATH="$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
+        XDG_CONFIG_DIRS="$config" XDG_DATA_DIRS="$work/usr/share" "${desktop[@]}" \
+        xdg-mime query default "$2" 2>/dev/null || true
+}
+gio_default() { # session type
+    command -v gio >/dev/null || return 0
+    env -i PATH="$PATH" HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
+        XDG_CONFIG_DIRS="$config" XDG_DATA_DIRS="$work/usr/share" XDG_CURRENT_DESKTOP="$1" \
+        gio mime "$2" 2>/dev/null | sed -n 's/^Default application for .*: //p'
+}
+snapshot() {
+    local session type
+    for session in "${sessions[@]}"; do
+        for type in "${types[@]}"; do
+            printf '%s %s xdg-mime=%s\n' "$session" "$type" "$(query "$session" "$type")"
+        done
+    done
+    for session in GNOME enzUI:Hyprland; do
+        for type in "${types[@]}"; do
+            printf '%s %s gio=%s\n' "$session" "$type" "$(gio_default "$session" "$type")"
+        done
+    done
+}
+
+update-desktop-database "$apps"
+snapshot >"$work/before"
+
+# Install the enzimOS apps and enzimos-desktop's lists, then run the pacman hooks in order.
+app io.github.enzui.Files inode/directory application/zip
+app io.github.enzui.Text text/plain text/x-python
+app org.enzimos.Photos image/png
+install -m644 "$here/packaging/mimeapps.list" "$here/packaging/enzui-mimeapps.list" "$config/"
+update-desktop-database "$apps"
+snapshot >"$work/unordered"
+"$here/packaging/enzimos-mime-order" "$apps/mimeinfo.cache" "$config/enzui-mimeapps.list"
+snapshot >"$work/after"
+[[ $(stat -c %a "$apps/mimeinfo.cache") == 644 ]] || { echo "FAIL: cache mode changed"; exit 1; }
+
+fail=0
+while read -r session type result; do
+    before=$(grep -F "$session $type ${result%%=*}=" "$work/before" | cut -d' ' -f3-)
+    case $session in
+        enzUI:*)
+            [[ $result == *=io.github.enzui.* || $result == *=org.enzimos.* ]] ||
+                { echo "FAIL: $session $type: $result, expected an enzimOS app"; fail=1; } ;;
+        *)
+            if [[ $before == *= ]]; then
+                # Nothing on the system opened this type before; an enzimOS app may.
+                continue
+            fi
+            [[ $result == "$before" ]] ||
+                { echo "FAIL: $session $type: $result, was $before"; fail=1; } ;;
+    esac
+done <"$work/after"
+# The fixture reproduces the problem without the reorder step.
+grep -q '^sway inode/directory xdg-mime=io.github.enzui.Files.desktop$' "$work/unordered" ||
+    { echo "FAIL: fixture does not reproduce the generic-mode default"; fail=1; }
+grep -q '^none application/zip xdg-mime=io.github.enzui.Files.desktop$' "$work/after" ||
+    { echo "FAIL: a type only enzimOS opens lost its app"; fail=1; }
+grep -q 'Exec = /usr/share/libalpm/scripts/enzimos-mime-order' "$here/packaging/zz-enzimos-mime-order.hook"
+[[ zz-enzimos-mime-order.hook > update-desktop-database.hook ]]
+grep -q 'usr/share/libalpm/hooks/zz-enzimos-mime-order.hook' "$here/packaging/PKGBUILD"
+if (( fail )) || [[ -n ${VERBOSE:-} ]]; then
+    paste "$work/before" "$work/unordered" "$work/after" | column -t
+    (( ! fail )) || exit 1
+fi
+echo "ok other sessions keep the system's apps; enzUI opens the enzimOS apps"

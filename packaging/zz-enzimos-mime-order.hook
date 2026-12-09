@@ -1,0 +1,13 @@
+# Runs after update-desktop-database.hook, which rewrites the cache in name order.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/applications/*.desktop
+Target = etc/xdg/enzui-mimeapps.list
+
+[Action]
+Description = Listing the enzimOS apps after the system's apps in the MIME cache...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/enzimos-mime-order

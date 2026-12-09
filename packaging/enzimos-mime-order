@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# List the enzimOS apps after the system's own apps in the desktop MIME cache.
+# xdg-mime outside GNOME and enzUI ignores [Removed Associations] and opens a
+# file with the first app the cache lists, which is in name order.
+set -eu
+cache=${1:-/usr/share/applications/mimeinfo.cache}
+defaults=${2:-/etc/xdg/enzui-mimeapps.list}
+[ -f "$cache" ] && [ -f "$defaults" ] || exit 0
+tmp=$(mktemp "$cache.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+awk '
+    NR == FNR {
+        if ($0 !~ /^[[#]/ && index($0, "=")) {
+            n = split(substr($0, index($0, "=") + 1), apps, ";")
+            for (i = 1; i <= n; i++) if (apps[i] != "") ours[apps[i]] = 1
+        }
+        next
+    }
+    /^\[/ || !index($0, "=") { print; next }
+    {
+        split_at = index($0, "=")
+        n = split(substr($0, split_at + 1), apps, ";")
+        host = ""; mine = ""
+        for (i = 1; i <= n; i++) {
+            if (apps[i] == "") continue
+            if (apps[i] in ours) mine = mine apps[i] ";"; else host = host apps[i] ";"
+        }
+        print substr($0, 1, split_at) host mine
+    }
+' "$defaults" "$cache" >"$tmp"
+chmod 644 "$tmp"
+mv -f "$tmp" "$cache"
+trap - EXIT
