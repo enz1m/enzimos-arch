@@ -19,6 +19,11 @@ flatpak() {
 as_user() { "$@"; }
 command() { [[ $1 == -v ]] && return 0; builtin command "$@"; }
 pacman() { return 1; }
+getent() { echo "tester:x:1000:1000::$work/flatpak-home:/bin/bash"; }
+# An account that never used Flatpak gets no user installation created by the check.
+found=$(duplicate_flatpaks)
+[[ $found == 'io.github.enzui.Files system' ]] || { echo "FAIL: duplicates without a user installation: $found"; exit 1; }
+mkdir -p "$work/flatpak-home/.local/share/flatpak"
 found=$(duplicate_flatpaks)
 [[ $found == $'io.github.enzui.Files system\nio.github.enzui.Terminal user' ]] || { echo "FAIL: duplicates: $found"; exit 1; }
 found=$(WITH_APPS=1 duplicate_flatpaks)
@@ -236,3 +241,21 @@ runuser() {
 refresh_removed_user_units removed.timer removed-portal.service custom.service
 [[ $(cat "$work/user-unit-actions") == $'daemon-reload\nstop removed.timer\nreset-failed removed.timer\nstop removed-portal.service\nreset-failed removed-portal.service' ]]
 echo "ok removed user-unit cleanup preserves overrides"
+
+# A removed system timer loses its failed record; a same-name unit elsewhere is untouched.
+systemctl() {
+    if [[ $1 == show ]]; then [[ ${*: -1} == gone.timer ]] && echo not-found || echo loaded; return 0; fi
+    printf '%s\n' "$*" >> "$work/system-unit-actions"
+}
+forget_removed_system_units gone.timer admin-copy.service
+[[ $(cat "$work/system-unit-actions") == 'reset-failed gone.timer' ]] || { echo "FAIL: system unit cleanup"; exit 1; }
+# Only the stamp of a removed user timer goes, in each account that ran it.
+stamp_home=$home
+getent() { echo "tester:x:1000:1000::$stamp_home:/bin/bash"; }
+runuser() { shift 3; "$@"; }
+mkdir -p "$home/.local/share/systemd/timers"
+touch "$home/.local/share/systemd/timers/stamp-removed.timer" "$home/.local/share/systemd/timers/stamp-mine.timer"
+remove_timer_stamps removed.timer removed-portal.service
+[[ ! -e $home/.local/share/systemd/timers/stamp-removed.timer && -e $home/.local/share/systemd/timers/stamp-mine.timer ]] \
+    || { echo "FAIL: timer stamps"; exit 1; }
+echo "ok removed system units and timer stamps are forgotten"

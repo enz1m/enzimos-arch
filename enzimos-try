@@ -12,6 +12,7 @@ LEGACY_KEY_FINGERPRINT=316DD17C64DB52ABEFA9B558AA8B1E969F33214C
 PACMAN_CONF=${ENZIMOS_PACMAN_CONF:-/etc/pacman.conf}
 REPO_CONF=${ENZIMOS_REPO_CONF:-/etc/pacman.d/enzimos-repo.conf}
 STATE=/var/lib/enzimos-try/state
+HOST_UPDATES_STATE=/var/lib/enzimos-host-updates
 DM_LINK=/etc/systemd/system/display-manager.service
 USER_RUNTIMES=/run/user
 MARK_BEGIN='# >>> enzimos-try: enzimOS packages'
@@ -41,7 +42,11 @@ pacman-key() { command pacman-key --config "$PACMAN_CONF" "$@"; }
 flatpak_scopes() {
     command -v flatpak >/dev/null || return 0
     flatpak info --system "$1" >/dev/null 2>&1 && echo system
-    if [[ -n $TARGET_USER ]] && as_user flatpak info --user "$1" >/dev/null 2>&1; then
+    # Querying a user installation creates one; an account without it has no user apps.
+    local home
+    home=$(getent passwd "${TARGET_USER:-}" | cut -d: -f6)
+    if [[ -n $TARGET_USER && -n $home && -d $home/.local/share/flatpak ]] &&
+        as_user flatpak info --user "$1" >/dev/null 2>&1; then
         echo user
     fi
     return 0
@@ -492,6 +497,28 @@ refresh_removed_user_units() {
     done
 }
 
+# PID 1 keeps a failed record of a removed timer that was running; drop it unless
+# a unit of the same name still exists elsewhere.
+forget_removed_system_units() {
+    local unit
+    for unit in "$@"; do
+        [[ $(systemctl show --property=LoadState --value "$unit" 2>/dev/null) == not-found ]] || continue
+        systemctl reset-failed "$unit" >/dev/null 2>&1 || true
+    done
+}
+
+# Persistent user timers leave a stamp in each account that ran them.
+remove_timer_stamps() {
+    local unit account home
+    for unit in "$@"; do
+        [[ $unit == *.timer ]] || continue
+        while IFS=: read -r account home; do
+            [[ -f $home/.local/share/systemd/timers/stamp-$unit ]] || continue
+            runuser -u "$account" -- rm -f -- "$home/.local/share/systemd/timers/stamp-$unit" || true
+        done < <(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {print $1 ":" $6}')
+    done
+}
+
 remove() {
     need_root
     local home_to_clean=
@@ -558,15 +585,23 @@ remove() {
     fi
     if (( ${#installed[@]} )); then
         mapfile -t candidate_units < <(pacman -Ql "${installed[@]}" | awk \
-            '$2 ~ "^/usr/lib/systemd/user/[^/@]+\\.(service|timer|socket|target)$" {sub("^/usr/lib/systemd/user/", "", $2); print $1 " " $2}')
+            '$2 ~ "^/usr/lib/systemd/(system|user)/[^/@]+\\.(service|timer|socket|target)$" {
+                n = split($2, part, "/"); print $1 " " part[n-1] " " part[n] }')
         pacman -R --unneeded "${NOCONFIRM[@]}" "${installed[@]}" || return $?
     fi
     current_packages=$(pacman -Qq) || die "cannot read remaining packages; keeping the removal journal"
+    local kind removed_system_units=()
     for entry in "${candidate_units[@]}"; do
-        read -r package unit <<< "$entry"
-        if ! grep -qx "$package" <<< "$current_packages"; then removed_units+=("$unit"); fi
+        read -r package kind unit <<< "$entry"
+        grep -qx "$package" <<< "$current_packages" && continue
+        if [[ $kind == user ]]; then removed_units+=("$unit"); else removed_system_units+=("$unit"); fi
     done
     refresh_removed_user_units "${removed_units[@]}"
+    forget_removed_system_units "${removed_system_units[@]}"
+    remove_timer_stamps "${removed_units[@]}"
+    if grep -qx 'added-package enzimos-host-updates' "$STATE" && ! grep -qx enzimos-host-updates <<< "$current_packages"; then
+        rm -r --one-file-system -- "$HOST_UPDATES_STATE" 2>/dev/null || true
+    fi
     restore_display_manager
     remaining=$(LC_ALL=C comm -12 \
         <(awk '$1 == "added-package" {print $2}' "$STATE" | LC_ALL=C sort -u) \
@@ -582,6 +617,7 @@ remove() {
     remove_repo
     if [[ -n $home_to_clean ]]; then purge_user_data "$home_to_clean"; fi
     rm -f "$STATE"
+    rmdir --ignore-fail-on-non-empty -- "$(dirname "$STATE")" 2>/dev/null || true
     say "enzimOS removed. Your previous desktop and credential provider are kept."
 }
 
