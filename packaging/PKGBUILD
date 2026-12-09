@@ -3,7 +3,7 @@
 pkgbase=enzimos-meta
 pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzimos-flatpak-remote enzimos-host-updates)
 pkgver=0.1.0
-pkgrel=9
+pkgrel=10
 arch=('any')
 url='https://github.com/enz1m'
 license=('MIT')
