@@ -80,6 +80,8 @@ printf 'desktop-dep\nenzimos-desktop\nkde\nold-orphan\npreinstalled-enzui-app\n'
 pacman() {
     if [[ $1 == -Qq ]]; then cat "$work/packages"; return; fi
     if [[ $1 == -Ql ]]; then return 0; fi
+    # Nothing requires these: what an interrupted removal left behind.
+    if [[ $1 == -Qqt ]]; then cat "$work/unrequired" 2>/dev/null; return 0; fi
     if [[ $1 == -Sl ]]; then printf 'enzimos enzimos-desktop 1 [installed]\n'; return; fi
     if [[ $1 == -R ]]; then
         shift
@@ -87,6 +89,13 @@ pacman() {
         [[ ${1:-} == --noconfirm ]] && shift
         printf '%s\n' "$@" > "$work/removed"
         [[ ! -e $work/refuse-removal ]] || return 1
+        if [[ -e $work/interrupt-removal ]]; then
+            # Pacman stops after the first package and still exits 0.
+            grep -vxF "$1" "$work/packages" > "$work/remaining"
+            mv "$work/remaining" "$work/packages"
+            printf '%s\n' "${@:2}" > "$work/unrequired"
+            return 0
+        fi
         grep -vxF -f "$work/removed" "$work/packages" > "$work/remaining"
         mv "$work/remaining" "$work/packages"
         return
@@ -104,6 +113,12 @@ flatpak() { return 1; }
 if ( remove ) > "$work/refusal.log" 2>&1; then echo "FAIL: dependency refusal ignored"; exit 1; fi
 [[ -s $STATE && ! -e $work/repo-removed ]] || { echo "FAIL: removal lost retry state"; exit 1; }
 rm "$work/refuse-removal"
+: > "$work/interrupt-removal"
+if ( remove ) > "$work/interrupted.log" 2>&1; then echo "FAIL: an interrupted removal reported success"; exit 1; fi
+[[ -s $STATE && ! -e $work/repo-removed ]] || { echo "FAIL: interrupted removal lost its journal"; exit 1; }
+grep -q 'stopped before it finished' "$work/interrupted.log"
+rm "$work/interrupt-removal" "$work/unrequired"
+printf 'desktop-dep\nenzimos-desktop\n' >> "$work/packages"
 ( remove ) >/dev/null
 [[ $(cat "$work/removed") == $'desktop-dep\nenzimos-desktop' ]] || { echo "FAIL: pre-existing or later package removed"; exit 1; }
 [[ ! -e $STATE && -e $work/repo-removed ]]
@@ -181,7 +196,7 @@ pacman() {
         -Q) grep -qx "$2" "$work/packages" ;;
         -D) printf '%s\n' "$*" > "$work/reasons" ;;
         -Sl) printf 'enzimos enzimos-desktop 1 [installed]\n' ;;
-        -Ql) return 0 ;;
+        -Ql|-Qqt) return 0 ;;
         -R)
             [[ $2 == --unneeded ]] || return 1
             shift 2

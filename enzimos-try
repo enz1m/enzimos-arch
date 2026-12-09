@@ -433,6 +433,9 @@ install() {
         fi
         return "$transaction_result"
     fi
+    # An interrupt can also stop an installation partway with a successful status.
+    pacman -Q "${packages[@]}" >/dev/null 2>&1 \
+        || die "the installation stopped before it finished; run enzimos-try install again, or remove"
     printf 'package %s\n' "${packages[@]}" >> "$STATE"
     # Record PID 1's mount namespace for background-app admission before the next login.
     systemctl start enzimos-background-trust.service || true
@@ -595,6 +598,16 @@ remove() {
         pacman -R --unneeded "${NOCONFIRM[@]}" "${installed[@]}" || return $?
     fi
     current_packages=$(pacman -Qq) || die "cannot read remaining packages; keeping the removal journal"
+    # Pacman reports success when an interrupt stops the transaction partway. Whatever
+    # it should have removed and nothing requires is still to go: keep the journal.
+    local unfinished
+    unfinished=$(LC_ALL=C comm -12 <(printf '%s\n' "${installed[@]}" | LC_ALL=C sort -u) \
+        <(pacman -Qqt | LC_ALL=C sort -u))
+    if [[ -n $unfinished ]]; then
+        say "The removal stopped before it finished; run enzimos-try remove again. Still installed:"
+        printf '    %s\n' $unfinished
+        return 1
+    fi
     local kind removed_system_units=()
     for entry in "${candidate_units[@]}"; do
         read -r package kind unit <<< "$entry"
