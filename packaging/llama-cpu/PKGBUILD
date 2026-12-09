@@ -50,8 +50,11 @@ build() {
 
 package() {
     local glibc
+    # The upstream release: every Arch rebuild and branch snapshot of it keeps the ABI.
     glibc=$(pacman -Q glibc)
-    depends+=("glibc>=${glibc#* }")
+    glibc=${glibc#* }
+    glibc=${glibc%-*}
+    depends+=("glibc>=${glibc%%+r*}")
     local destination="$pkgdir/usr/lib/enzimos-inference/cpu"
     local bin="$srcdir/llama-build/bin"
     install -Dm755 "$bin/llama-server" "$destination/llama-server"

@@ -33,10 +33,13 @@ build() {
 package() {
     local glibc onnxruntime
     glibc=$(pacman -Q glibc)
+    glibc=${glibc#* }
+    glibc=${glibc%-*}
     onnxruntime=$(pacman -Q onnxruntime-cpu)
     onnxruntime=${onnxruntime#* }
+    # glibc's upstream release keeps its ABI across Arch rebuilds and branch snapshots;
     # libonnxruntime versions its symbols by upstream release, so any pkgrel of it links.
-    depends+=("glibc>=${glibc#* }" "onnxruntime=${onnxruntime%-*}")
+    depends+=("glibc>=${glibc%%+r*}" "onnxruntime=${onnxruntime%-*}")
     install -Dm755 "$srcdir/sherpa-build/bin/sherpa-onnx-offline" \
         "$pkgdir/usr/lib/enzimos-inference/speech-onnx/sherpa-onnx-offline"
     install -Dm644 "$srcdir/sherpa-onnx-$pkgver/LICENSE" \

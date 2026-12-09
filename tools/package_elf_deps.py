@@ -18,6 +18,14 @@ VERSIONED = re.compile(r"(.+\.so)\.([0-9]+(?:\.[0-9]+)*)")
 # Libraries whose every exported symbol carries the upstream release as its version node,
 # mapped to the provide that names that release, so any pkgrel of the release links.
 RELEASE_SYMBOLS = {"libonnxruntime.so.1": "onnxruntime"}
+# Arch builds glibc from its stable branch as 2.44+r95+g<commit>: snapshots of one release.
+BRANCH_SNAPSHOT = re.compile(r"\+r[0-9]+\+g[0-9a-f]+$")
+
+
+def upstream(version):
+    """The upstream release an Arch version builds, without pkgrel or a branch snapshot.
+    Rebuilds and snapshots of one release keep its library ABI, so the floor accepts all of them."""
+    return BRANCH_SNAPSHOT.sub("", version.rsplit("-", 1)[0])
 
 
 def elf(path, name):
@@ -183,10 +191,12 @@ def dependencies_for(name, bits, databases):
     if fallback is None:
         return ()
     package, version = fallback.split("=", 1)
-    # The owner exports no SONAME provide, so the build version is a floor: an exact pin
-    # would block every later upgrade of the owner, such as a glibc point release.
-    floor = f"{package}>={version}"
-    if databases and not any(vercmp(offered, version) >= 0
+    # The owner exports no SONAME provide, so its upstream release is a floor: an exact pin
+    # would block every later upgrade of the owner, and a pkgrel or snapshot floor would
+    # refuse a mirror or derivative that still carries an earlier build of the same release.
+    minimum = upstream(version)
+    floor = f"{package}>={minimum}"
+    if databases and not any(vercmp(offered, minimum) >= 0
                              for offered in versions(databases).get(package, ())):
         return ()
     # Archives built with the earlier exact pin still cover the edge while that owner is offered.

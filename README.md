@@ -198,9 +198,10 @@ tools/package_elf_deps.py check OUTPUT/*.pkg.tar.zst
 
 Run these commands in the Arch build environment. Each external `DT_NEEDED`
 entry requires an advertised, versioned SONAME dependency. If the owning
-package exports no such provide, the tool requires the installed owner version
-or newer, such as `glibc>=VERSION`, so the owner's later releases still satisfy
-it. Same-archive libraries qualify when the consumer can
+package exports no such provide, the tool requires the installed owner's
+upstream release or newer, such as `glibc>=2.44`. Arch rebuilds and glibc
+branch snapshots (`2.44+r95+g…`) of that release satisfy it, so a mirror or
+derivative still carrying an earlier build of the same release can upgrade. Same-archive libraries qualify when the consumer can
 find them in its recorded loader search path or the standard library directory.
 Keep ordinary dependencies for runtime tools, plugins and libraries loaded
 through `dlopen`.
