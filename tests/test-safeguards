@@ -81,7 +81,7 @@ pacman() {
     if [[ $1 == -Qq ]]; then cat "$work/packages"; return; fi
     if [[ $1 == -Ql ]]; then return 0; fi
     # Nothing requires these: what an interrupted removal left behind.
-    if [[ $1 == -Qqt ]]; then cat "$work/unrequired" 2>/dev/null; return 0; fi
+    if [[ $1 == -Qqtt ]]; then cat "$work/unrequired" 2>/dev/null; return 0; fi
     if [[ $1 == -Sl ]]; then printf 'enzimos enzimos-desktop 1 [installed]\n'; return; fi
     if [[ $1 == -R ]]; then
         shift
@@ -196,7 +196,7 @@ pacman() {
         -Q) grep -qx "$2" "$work/packages" ;;
         -D) printf '%s\n' "$*" > "$work/reasons" ;;
         -Sl) printf 'enzimos enzimos-desktop 1 [installed]\n' ;;
-        -Ql|-Qqt) return 0 ;;
+        -Ql|-Qqtt) return 0 ;;
         -R)
             [[ $2 == --unneeded ]] || return 1
             shift 2
@@ -279,3 +279,15 @@ remove_timer_stamps removed.timer removed-portal.service
 [[ ! -e $home/.local/share/systemd/timers/stamp-removed.timer && -e $home/.local/share/systemd/timers/stamp-mine.timer ]] \
     || { echo "FAIL: timer stamps"; exit 1; }
 echo "ok removed system units and timer stamps are forgotten"
+
+# A list of the host's own at enzimos-desktop's paths stops the install before any change.
+(
+DESKTOP_LISTS=("$work/xdg-mimeapps.list")
+: > "$work/xdg-mimeapps.list"
+pacman() { [[ $1 == -Qqo ]] && return 1; echo "pacman $*" >> "$work/list-calls"; }
+if ( check_desktop_lists ) 2>/dev/null; then echo "FAIL: an existing mimeapps.list was not refused"; exit 1; fi
+pacman() { [[ $1 == -Qqo ]] && echo enzimos-desktop; }
+check_desktop_lists || { echo "FAIL: enzimos-desktop's own list refused"; exit 1; }
+[[ ! -e $work/list-calls ]]
+)
+echo "ok an existing desktop-wide mimeapps.list stops the install"

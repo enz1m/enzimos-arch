@@ -75,7 +75,8 @@ dependencies) or wait for the rebuilt packages, then upgrade again.
 
 The enzimOS apps never become another desktop's default app: `enzimos-desktop`
 installs `/etc/xdg/mimeapps.list`, which removes their file associations, and
-`/etc/xdg/enzui-mimeapps.list`, which keeps them as enzUI's defaults. Store's
+`/etc/xdg/enzui-mimeapps.list`, which keeps them as enzUI's defaults. If the
+system already has either file, `enzimos-try install` stops before any change. Store's
 background Flatpak updates stay off until someone turns them on in Store, so
 the host's own software tools remain in charge of updates.
 

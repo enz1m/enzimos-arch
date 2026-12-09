@@ -15,6 +15,7 @@ STATE=/var/lib/enzimos-try/state
 HOST_UPDATES_STATE=/var/lib/enzimos-host-updates
 DM_LINK=/etc/systemd/system/display-manager.service
 USER_RUNTIMES=/run/user
+DESKTOP_LISTS=(/etc/xdg/mimeapps.list /etc/xdg/enzui-mimeapps.list)
 MARK_BEGIN='# >>> enzimos-try: enzimOS packages'
 MARK_END='# <<< enzimos-try'
 NATIVE_APPS=(io.github.enzui.Files io.github.enzui.Terminal io.github.enzui.Store)
@@ -156,6 +157,16 @@ preflight() {
 }
 
 repo_configured() { grep -qxF "$MARK_BEGIN" "$PACMAN_CONF"; }
+
+# enzimos-desktop ships these; pacman would refuse another copy only after the upgrade.
+check_desktop_lists() {
+    local list
+    for list in "${DESKTOP_LISTS[@]}"; do
+        [[ -e $list || -L $list ]] || continue
+        [[ $(pacman -Qqo -- "$list" 2>/dev/null) == enzimos-desktop ]] && continue
+        die "$list already exists and enzimos-desktop installs its own; move it aside first. Nothing was changed."
+    done
+}
 
 # Resolve the full upgrade with the selected packages against fresh copies of the
 # sync databases, so an unsatisfiable dependency stops before the system changes.
@@ -344,7 +355,7 @@ duplicate_flatpaks() {
 }
 
 install() {
-    need_root; preflight
+    need_root; preflight; check_desktop_lists
     local packages=(enzimos-desktop)
     [[ $WITH_APPS == 1 ]] && packages+=(enzimos-apps)
     [[ $WITH_AI == 1 ]] && packages+=(enzimos-ai)
@@ -599,13 +610,15 @@ remove() {
     fi
     current_packages=$(pacman -Qq) || die "cannot read remaining packages; keeping the removal journal"
     # Pacman reports success when an interrupt stops the transaction partway. Whatever
-    # it should have removed and nothing requires is still to go: keep the journal.
+    # it should have removed and nothing requires (optional dependencies do not hold
+    # a package back) is still to go: keep the journal.
     local unfinished
     unfinished=$(LC_ALL=C comm -12 <(printf '%s\n' "${installed[@]}" | LC_ALL=C sort -u) \
-        <(pacman -Qqt | LC_ALL=C sort -u))
+        <(pacman -Qqtt | LC_ALL=C sort -u))
     if [[ -n $unfinished ]]; then
         say "The removal stopped before it finished; run enzimos-try remove again. Still installed:"
-        printf '    %s\n' $unfinished
+        local still=(); mapfile -t still <<< "$unfinished"
+        printf '    %s\n' "${still[@]}"
         return 1
     fi
     local kind removed_system_units=()
