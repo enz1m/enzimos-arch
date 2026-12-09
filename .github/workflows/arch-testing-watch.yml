@@ -80,8 +80,8 @@ jobs:
           BROKEN: ${{ steps.check.outputs.broken }}
         run: |
           set -euo pipefail
-          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$ISSUE_TITLE\" in:title" \
-            --json number,title | jq -r --arg title "$ISSUE_TITLE" '[.[] | select(.title == $title)][0].number // empty')
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions \
+            --search "\"$ISSUE_TITLE\" in:title" --json number,title | jq -r --arg title "$ISSUE_TITLE" '[.[] | select(.title == $title)][0].number // empty')
           body="$RUNNER_TEMP/issue.md"
           {
             cat "$RUNNER_TEMP/findings.md"
