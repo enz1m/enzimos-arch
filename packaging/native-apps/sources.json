@@ -15,8 +15,8 @@
   },
   "enzimos-store": {
     "repo": "store",
-    "commit": "20a1331b0713e79313201a6226a9a098467474ae",
-    "version": "0.1.15",
+    "commit": "25ba4e6087801c2756d8e88d141daf496966c5d3",
+    "version": "0.1.16",
     "release": 1,
     "rust": "1.99.1"
   },
