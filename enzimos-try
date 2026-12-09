@@ -99,12 +99,19 @@ purge_home() {
 
 # Emit only enzUI's own data paths whose parent stays within the account's home.
 user_data_paths() {
-    local home=$1 relative parent autostart
-    for relative in .config/enzui-shell .config/enzui .config/enzimos \
-        .config/enzui-mimeapps.list .local/share/enzui .local/state/enzui .cache/enzui; do
+    local home=$1 relative parent autostart entry
+    for relative in .config/enzui-shell .config/enzui .config/enzimos .config/enzui-mimeapps.list; do
         parent=$(realpath -m -- "$home/${relative%/*}") || continue
         [[ $parent == "$home/"* ]] || continue
         printf '%s\0' "$parent/${relative##*/}"
+    done
+    # Data, state and caches of enzUI and its services (Shell, assistant, local AI).
+    for relative in .local/share .local/state .cache; do
+        parent=$(realpath -m -- "$home/$relative") || continue
+        [[ $parent == "$home/"* ]] || continue
+        for entry in "$parent"/enzui "$parent"/enzui-* "$parent"/enzimos-*; do
+            [[ -e $entry || -L $entry ]] && printf '%s\0' "$entry"
+        done
     done
     autostart=$(realpath -m -- "$home/.config/autostart") || return 0
     if [[ $autostart == "$home/"* ]]; then
