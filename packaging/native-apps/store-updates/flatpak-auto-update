@@ -15,37 +15,56 @@ esac
 setting=store-app/automatic-updates
 # The file belongs to an account, so read it as a regular file only and never
 # wait on it: a FIFO or a final symlink there is not a setting.
-turned_off() {
-    [ -f "$1" ] && [ ! -L "$1" ] &&
-        [ "$(dd if="$1" iflag=nonblock,nofollow bs=16 count=1 2>/dev/null | tr -d '[:space:]')" = off ]
+choice() {
+    if [ -f "$1" ] && [ ! -L "$1" ]; then
+        dd if="$1" iflag=nonblock,nofollow bs=16 count=1 2>/dev/null | tr -d '[:space:]'
+    fi
+}
+# Until a person chooses, enzimOS updates apps; where enzUI is added to another
+# distribution, that system's own tools stay in charge (Store shows the same default).
+on_by_default() {
+    for file in ${ENZIMOS_OS_RELEASE:-/etc/os-release /usr/lib/os-release}; do
+        [ -r "$file" ] || continue
+        [ "$(sed -n 's/^ID=//p' "$file" | tr -d "\"'" | head -n 1)" = enzimos ]
+        return
+    done
+    return 1
 }
 session_data_home() {
     timeout 10 systemctl --user -M "$1@" show-environment 2>/dev/null |
         sed -n 's/^XDG_DATA_HOME=\(\/.*\)$/\1/p' | head -n 1
 }
-any_account_turned_off() {
+# Apps installed for everyone: any account that turned updates off is respected,
+# and outside enzimOS some account must have turned them on.
+system_choice() {
     uid_min=$(awk '$1 == "UID_MIN" {print $2}' /etc/login.defs 2>/dev/null)
     getent passwd | awk -F: -v min="${uid_min:-1000}" '$3 >= min && $3 < 60000 {print $1 ":" $6}' | {
+        result=
         while IFS=: read -r name home; do
             data=$(session_data_home "$name")
             for folder in "$home/.local/share" ${data:+"$data"}; do
-                if turned_off "$folder/$setting"; then
-                    echo "automatic updates are turned off in Store for $name: skipping"
-                    return 0
-                fi
+                case $(choice "$folder/$setting") in
+                    off) echo "automatic updates are turned off in Store for $name: skipping" >&2
+                        echo off; return ;;
+                    on) result=on ;;
+                esac
             done
         done
-        return 1
+        echo "$result"
     }
 }
 if [ "$scope" = user ]; then
-    if turned_off "${XDG_DATA_HOME:-$HOME/.local/share}/$setting"; then
-        echo "automatic updates are turned off in Store: skipping"; exit 0
-    fi
-elif any_account_turned_off; then
-    # Apps installed for everyone: any account that turned it off is respected.
-    exit 0
+    chosen=$(choice "${XDG_DATA_HOME:-$HOME/.local/share}/$setting")
+else
+    chosen=$(system_choice)
 fi
+case $chosen in
+    off) [ "$scope" = system ] || echo "automatic updates are turned off in Store: skipping"; exit 0 ;;
+    on) ;;
+    *) if ! on_by_default; then
+           echo "automatic updates are not turned on in Store: skipping"; exit 0
+       fi ;;
+esac
 # NetworkManager's Metered property: 1 yes, 3 guessed yes.
 metered=$(busctl --system get-property org.freedesktop.NetworkManager \
     /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null \

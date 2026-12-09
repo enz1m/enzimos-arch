@@ -37,6 +37,9 @@ EOF
 printf '#!/bin/sh\necho "u 0"\n' > "$work/bin/busctl"
 chmod +x "$work/bin"/*
 export PATH="$work/bin:$PATH" CALLS=$log HOME=$work/home XDG_DATA_HOME=$work/data
+printf 'NAME="enzimOS"\nID=enzimos\n' > "$work/enzimos-release"
+printf 'NAME="Arch Linux"\nID=arch\n' > "$work/arch-release"
+export ENZIMOS_OS_RELEASE=$work/enzimos-release
 mkdir -p "$XDG_DATA_HOME/store-app"
 setting=$XDG_DATA_HOME/store-app/automatic-updates
 
@@ -83,3 +86,19 @@ rm "$work/custom/store-app/automatic-updates"
 run system
 grep -q '"installation":"system"' "$log" || fail "system review did not target the system installation"
 echo "ok system updates honour each session's opt-out"
+
+# Added to another distribution, nothing updates until someone turns it on in Store.
+export ENZIMOS_OS_RELEASE=$work/arch-release
+run user
+[[ ! -s $log ]] || fail "user updates ran on another distribution without a choice"
+run system
+[[ ! -s $log ]] || fail "system updates ran on another distribution without a choice"
+echo on > "$setting"
+run user
+grep -q 'update.confirm' "$log" || fail "user updates did not run after turning them on"
+rm "$setting"
+echo on > "$work/custom/store-app/automatic-updates"
+run system
+grep -q '"installation":"system"' "$log" || fail "system updates did not run after an account turned them on"
+echo "ok another distribution's apps update only after a choice in Store"
+
