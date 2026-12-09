@@ -40,7 +40,7 @@ second `python3 -m http.server` in this repository), then:
 ```sh
 sudo ENZIMOS_REPO_URL=http://10.0.2.2:18093/enzimos/x86_64 \
      ENZIMOS_KEY_FILE=enzimos-packages.asc \
-     ENZIMOS_KEY_FINGERPRINT=316DD17C64DB52ABEFA9B558AA8B1E969F33214C \
+     ENZIMOS_KEY_FINGERPRINT=<lab key fingerprint> \
      ./enzimos-try install --apps
 ```
 
@@ -58,6 +58,9 @@ Log out; choose "enzUI" in the login manager's session menu.
 | Network page | works with NetworkManager; hidden with iwd-only or systemd-networkd |
 | Store | lists Flathub and enzimOS apps; installs one; updates |
 | Back in the original desktop | its config untouched: `~/.config/hypr`, `~/.local/share/hyprland`, default apps, autostart |
+| Default apps in the other desktop | `gio mime inode/directory`, `text/plain`, `image/png`, `application/zip` under `XDG_CURRENT_DESKTOP=GNOME`/`KDE` name the host's apps, before and after install |
+| Flatpak updates | Store's background updates do nothing until turned on in Store; Discover/GNOME Software keep their settings |
+| Unsupported distribution | on Manjaro and CachyOS `install` stops before any change; on an outdated mirror the dependency check stops before `pacman -Syu` |
 | `sudo enzimos-try remove` | removes only installer-owned additions and its repository/key; pre-existing packages (including orphans) and the original desktop still work |
 
 Go back to the clean system between runs:

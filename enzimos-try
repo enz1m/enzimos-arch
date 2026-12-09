@@ -265,6 +265,7 @@ switch_to_greeter() {
     [[ $previous == none ]] || systemctl disable "$previous" >/dev/null
     systemctl enable greetd.service >/dev/null
     say "The enzimOS login screen starts from the next boot (was: $previous)."
+    echo "If it does not appear, press Ctrl+Alt+F3, sign in and run: sudo enzimos-try remove"
 }
 
 restore_display_manager() {
@@ -351,7 +352,7 @@ install() {
     echo "  - upgrade the whole system first (pacman -Syu; Arch does not support partial upgrades)"
     echo "  - install: ${packages[*]}"
     [[ $WITH_FLATPAK_APPS == 1 ]] && echo "  - add the enzimOS Flatpak repository and install its apps"
-    [[ $WITH_GREETER == 1 ]] && echo "  - use the enzimOS login screen from the next boot (currently: $(current_display_manager))"
+    [[ $WITH_GREETER == 1 ]] && echo "  - replace your login screen with the enzimOS one from the next boot (currently: $(current_display_manager)); \`enzimos-try remove\` restores it"
     [[ $WITH_GREETER == 1 && $(current_display_manager) == greetd.service ]] \
         && echo "  - note: greetd is your login manager; it will show the enzimOS login screen instead of its current greeter"
     local duplicates

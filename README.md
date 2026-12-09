@@ -61,6 +61,29 @@ repository), it removes its newly added repository/key automatically. A complete
 Arch system upgrade is not rolled back. An attempt that did add packages keeps
 its journal so removal can account for them.
 
+Before changing anything, `install` resolves the full upgrade together with the
+selected packages against private copies of the sync databases. If the
+system's repositories do not offer the library versions the packages need, it
+stops and takes back its repository and key. Manjaro and CachyOS are refused
+outright: they ship or rebuild core libraries such as glibc and Mesa on their
+own schedule, so a later enzimOS update could stop their system upgrades.
+EndeavourOS uses the Arch repositories and is treated like Arch.
+
+If a later `pacman -Syu` reports that an enzimOS package needs a library
+version Arch has moved past, run `sudo enzimos-try remove` (removal needs no
+dependencies) or wait for the rebuilt packages, then upgrade again.
+
+The enzimOS apps never become another desktop's default app: `enzimos-desktop`
+installs `/etc/xdg/mimeapps.list`, which removes their file associations, and
+`/etc/xdg/enzui-mimeapps.list`, which keeps them as enzUI's defaults. Store's
+background Flatpak updates stay off until someone turns them on in Store, so
+the host's own software tools remain in charge of updates.
+
+`--greeter` replaces the login manager from the next boot. If the enzimOS login
+screen does not appear, switch to a text console (Ctrl+Alt+F3), sign in and run
+`sudo enzimos-try remove`, or `sudo systemctl disable greetd` and re-enable the
+previous login manager (`sddm`, `gdm`, ...).
+
 Older journals from the combined upgrade and install are limited to enzimOS
 repository packages on removal. Installations without an ownership journal, or
 with an interrupted journal, require manual review.
