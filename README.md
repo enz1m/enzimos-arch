@@ -22,7 +22,7 @@ sudo ./enzimos-try install --greeter    # plus the enzimOS login screen (greetd)
 sudo ./enzimos-try install --replace-flatpaks   # uninstall Flatpak copies of Files, Text, ... (data kept)
 sudo ./enzimos-try status
 sudo ./enzimos-try remove
-sudo ./enzimos-try remove --purge-user-data   # also delete enzUI's own settings
+sudo ./enzimos-try remove --purge-user-data   # also delete the settings and data of enzUI and its apps
 ```
 
 Settings › Updates uses `enzimos-host-updates`: checking resolves a full

@@ -46,7 +46,8 @@ ps() { echo "  963"; echo " 1000"; }
 if ( remove ) >/dev/null 2>&1; then echo "FAIL: remove ran during an enzUI session"; exit 1; fi
 # Removed earlier without --purge-user-data: a later purge deletes only enzUI's files.
 mkdir -p "$home/.config/enzui" "$home/.cache/enzui-shell" "$home/.local/state/enzimos-inference" \
-    "$home/.local/share/enzimosity" "$home/.cache/other"
+    "$home/.local/share/enzimosity" "$home/.cache/other" "$home/.local/state/enzimos" "$home/.local/state/files-app" \
+    "$home/.config/other-app"
 ps() { :; }
 getent() { echo "tester:x:$(id -u):1000::$home:/bin/bash"; }
 : > "$STATE"; PURGE_USER_DATA=1 ASSUME_YES=1
@@ -54,7 +55,8 @@ getent() { echo "tester:x:$(id -u):1000::$home:/bin/bash"; }
 [[ ! -e $home/.config/enzui && ! -e $home/.config/autostart/ours.desktop ]] || { echo "FAIL: enzUI settings kept"; exit 1; }
 [[ -e $home/.config/autostart/theirs.desktop ]] || { echo "FAIL: purge deleted another program's entry"; exit 1; }
 [[ ! -e $home/.cache/enzui-shell && ! -e $home/.local/state/enzimos-inference ]] || { echo "FAIL: service state kept"; exit 1; }
-[[ -d $home/.local/share/enzimosity && -d $home/.cache/other ]] || { echo "FAIL: purge deleted another program's data"; exit 1; }
+[[ ! -e $home/.local/state/enzimos && ! -e $home/.local/state/files-app ]] || { echo "FAIL: app state kept"; exit 1; }
+[[ -d $home/.local/share/enzimosity && -d $home/.cache/other && -d $home/.config/other-app ]] || { echo "FAIL: purge deleted another program's data"; exit 1; }
 mkdir -p "$work/other/enzui"
 mv "$home/.config" "$home/config-owned"
 ln -s "$work/other" "$home/.config"
