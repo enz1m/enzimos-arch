@@ -120,6 +120,7 @@ printf 'enzimos-desktop\nkde\nold-orphan\n' > "$work/packages"
 preflight() { :; }
 add_repo() { :; }
 systemctl() { :; }
+check_resolvable() { :; }
 pacman() {
     case $1 in
         -Qq) cat "$work/packages" ;;
@@ -144,6 +145,21 @@ fi
 [[ ! -e ${STATE}.before ]]
 grep -qx -- '-D --asdeps enzimos-desktop' "$work/reasons"
 echo "ok failed install journal and existing install reason"
+
+# Packages the repositories cannot satisfy stop before the system upgrade, and
+# a fresh attempt takes back its repository and key.
+(
+: > "$STATE"
+check_resolvable() { return 1; }
+remove_repo() { echo removed > "$work/repo-removed"; }
+pacman() { echo "pacman $*" >> "$work/pacman-calls"; [[ $1 == -Qq ]] && cat "$work/packages"; return 0; }
+: > "$work/pacman-calls"
+if ( install ) > "$work/unresolvable.log" 2>&1; then echo "FAIL: unresolvable install reported success"; exit 1; fi
+if grep -q -e -Syu -e '^pacman -S ' "$work/pacman-calls"; then echo "FAIL: changed the system after a failed check"; exit 1; fi
+[[ -e $work/repo-removed && ! -e $STATE ]] || { echo "FAIL: failed check left its repository or journal"; exit 1; }
+grep -q 'was not changed' "$work/unresolvable.log"
+)
+echo "ok unresolvable packages stop before the upgrade"
 
 # Independently installed Flatpaks keep their shared runtime and dependencies;
 # a retained native component also keeps its update repository and retry state.

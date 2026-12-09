@@ -122,6 +122,12 @@ preflight() {
     [[ ${ID:-} == enzimos ]] && die "this is enzimOS already"
     [[ ${ID:-} == arch || " ${ID_LIKE:-} " == *" arch "* ]] \
         || die "needs an Arch-based system (found ${PRETTY_NAME:-unknown})"
+    # These rebuild glibc and other core libraries on their own schedule. The packages
+    # follow Arch's versions, so a published update could stop the system's own upgrades.
+    case " ${ID:-} ${ID_LIKE:-} " in
+        *" manjaro "*|*" cachyos "*)
+            die "${PRETTY_NAME:-$ID} is not supported: the enzimOS packages need Arch's current core libraries (glibc, Mesa), which this distribution ships later or rebuilds itself. Nothing was changed." ;;
+    esac
     command -v pacman >/dev/null || die "pacman is missing"
     [[ $(uname -m) == x86_64 ]] || die "only x86_64 is built"
     # The session runs on systemd user services (Artix and other init systems lack them).
@@ -141,6 +147,27 @@ preflight() {
 }
 
 repo_configured() { grep -qxF "$MARK_BEGIN" "$PACMAN_CONF"; }
+
+# Resolve the full upgrade with the selected packages against fresh copies of the
+# sync databases, so an unsatisfiable dependency stops before the system changes.
+check_resolvable() {
+    local db_path work output status=0
+    db_path=$(pacman-conf --config "$PACMAN_CONF" DBPath) || die "cannot read pacman's database path"
+    db_path=${db_path%/}
+    work=$(mktemp -d) || die "could not create a dependency check directory"
+    # Pacman's download user must reach the private sync folder.
+    chmod 755 "$work"
+    command install -d -m755 "$work/sync"
+    ln -s "$db_path/local" "$work/local"
+    cp -a "$db_path/sync/." "$work/sync/" 2>/dev/null || true
+    output=$(pacman --dbpath "$work" --logfile /dev/null --noprogressbar -Sy 2>&1 &&
+        pacman --dbpath "$work" --logfile /dev/null -Sup --noconfirm --print-format '%n' "$@" 2>&1) || status=$?
+    rm -f -- "$work/local"
+    rm -r --one-file-system -- "$work"
+    (( status == 0 )) && return 0
+    echo "$output" | grep -E '^(error|:: unable to satisfy)' | head -8 >&2
+    return 1
+}
 
 add_repo() {
     local repositories create_repo=0 config
@@ -355,8 +382,16 @@ install() {
         fi
         return 1
     fi
-    local kernel_before existing_dependencies=() targets=() package transaction_result=0
-    kernel_before=$(pacman -Q linux 2>/dev/null || true)
+    local existing_dependencies=() targets=() package transaction_result=0
+    for package in "${packages[@]}"; do targets+=("$REPO_NAME/$package"); done
+    say "Checking that the upgrade and ${packages[*]} can be installed together"
+    if ! check_resolvable "${targets[@]}"; then
+        if (( fresh_install )); then
+            remove_repo
+            rm -f "$STATE"
+        fi
+        die "the enzimOS packages need library versions this system's repositories do not offer yet; your system was not changed"
+    fi
     say "Upgrading the system"
     pacman -Syu "${NOCONFIRM[@]}" || transaction_result=$?
     if (( transaction_result != 0 )); then
@@ -368,7 +403,6 @@ install() {
     fi
     for package in "${packages[@]}"; do
         if pacman -Qqd | grep -qx "$package"; then existing_dependencies+=("$package"); fi
-        targets+=("$REPO_NAME/$package")
     done
     # Packages brought in by the normal Arch upgrade belong to the original system.
     say "Installing ${packages[*]}"
@@ -423,7 +457,7 @@ install() {
         done < <(awk '$2 == "stable" && !seen[$1]++ {print $1}' <<< "$published_apps")
     fi
     [[ $WITH_GREETER == 1 ]] && switch_to_greeter
-    if [[ $(pacman -Q linux 2>/dev/null || true) != "$kernel_before" ]]; then
+    if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
         say "The kernel was upgraded: restart before logging in to enzUI."
     fi
     (( flatpak_failed == 0 )) || die "the desktop packages are installed, but some Flatpak operations failed; rerun the installer to retry"
