@@ -21,12 +21,13 @@ app org.gnome.TextEditor text/plain text/x-python
 app org.kde.kate text/plain text/x-python
 app org.gnome.Loupe image/png
 app vim text/plain
+app mpv video/mp4
 printf '[Default Applications]\ninode/directory=org.gnome.Nautilus.desktop\ntext/plain=org.gnome.TextEditor.desktop\n' \
     >"$apps/gnome-mimeapps.list"
 printf '[Default Applications]\ninode/directory=org.kde.dolphin.desktop\ntext/plain=org.kde.kate.desktop\n' \
     >"$apps/kde-mimeapps.list"
 
-types=(inode/directory text/plain text/x-python image/png application/zip)
+types=(inode/directory text/plain text/x-python image/png video/mp4 application/zip)
 sessions=(none sway GNOME KDE enzUI:Hyprland)
 query() { # session type
     local desktop=()
@@ -62,10 +63,14 @@ snapshot >"$work/before"
 app io.github.enzui.Files inode/directory application/zip
 app io.github.enzui.Text text/plain text/x-python
 app org.enzimos.Photos image/png
+# An enzimOS app that neither list names still goes after the system's apps.
+app io.github.enzui.Video video/mp4
 install -m644 "$here/packaging/mimeapps.list" "$here/packaging/enzui-mimeapps.list" "$config/"
+# A system app an administrator makes enzUI's default keeps its place elsewhere.
+printf 'text/x-tex=org.gnome.TextEditor.desktop;\n' >>"$config/enzui-mimeapps.list"
 update-desktop-database "$apps"
 snapshot >"$work/unordered"
-"$here/packaging/enzimos-mime-order" "$apps/mimeinfo.cache" "$config/enzui-mimeapps.list"
+"$here/packaging/enzimos-mime-order" "$apps/mimeinfo.cache"
 snapshot >"$work/after"
 [[ $(stat -c %a "$apps/mimeinfo.cache") == 644 ]] || { echo "FAIL: cache mode changed"; exit 1; }
 
@@ -74,6 +79,7 @@ while read -r session type result; do
     before=$(grep -F "$session $type ${result%%=*}=" "$work/before" | cut -d' ' -f3-)
     case $session in
         enzUI:*)
+            [[ $type == video/mp4 ]] && continue
             [[ $result == *=io.github.enzui.* || $result == *=org.enzimos.* ]] ||
                 { echo "FAIL: $session $type: $result, expected an enzimOS app"; fail=1; } ;;
         *)

@@ -25,8 +25,8 @@ sha256sums=('d9628aee0aaca7826c9410719b1d72daefe9d55ffc9a813c831b7ff7979c89ff'
             '7f94fc42a09538a5c499da812c293f3c4b89cbbaf8b2923b121cb3caa76951d4'
             'fd3c2858420c2d4aafa22bebc56cc9f6841400e82f1bebdd2e3895976892a93d'
             'c99542b991d340b68a51b6e7cabfaedf406d53b3ce4ab3699ce5623424be2714'
-            'b8a42f57dbdb66fd21427bdc24667189cb3d40b15c7b3646e363d77bc4795c53'
-            '7e291715991e3bd55f149b6ff2a4728647bac3b4e584d8e1e7061440dc08994f')
+            'bcd012218913cc2332c2fe964cb0bebb6d8aa072b9ff7de5d7c7bf1012a6f822'
+            'a1f89d4304a9c7748c6097fdad2e63b4d751a1eb7f502267a87be6efda4114f9')
 
 package_enzimos-desktop() {
     pkgdesc='enzimOS desktop (enzUI session, Settings, Files, Terminal, Store) as an extra session'

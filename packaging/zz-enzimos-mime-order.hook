@@ -5,7 +5,8 @@ Operation = Install
 Operation = Upgrade
 Operation = Remove
 Target = usr/share/applications/*.desktop
-Target = etc/xdg/enzui-mimeapps.list
+# Also when enzimos-desktop is installed or upgraded over apps already present.
+Target = usr/share/libalpm/scripts/enzimos-mime-order
 
 [Action]
 Description = Listing the enzimOS apps after the system's apps in the MIME cache...
