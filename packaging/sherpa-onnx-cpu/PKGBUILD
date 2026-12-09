@@ -36,7 +36,7 @@ package() {
     onnxruntime=$(pacman -Q onnxruntime-cpu)
     onnxruntime=${onnxruntime#* }
     # libonnxruntime versions its symbols by upstream release, so any pkgrel of it links.
-    depends+=("glibc=${glibc#* }" "onnxruntime=${onnxruntime%-*}")
+    depends+=("glibc>=${glibc#* }" "onnxruntime=${onnxruntime%-*}")
     install -Dm755 "$srcdir/sherpa-build/bin/sherpa-onnx-offline" \
         "$pkgdir/usr/lib/enzimos-inference/speech-onnx/sherpa-onnx-offline"
     install -Dm644 "$srcdir/sherpa-onnx-$pkgver/LICENSE" \

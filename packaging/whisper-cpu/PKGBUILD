@@ -26,7 +26,7 @@ build() {
 package() {
     local glibc
     glibc=$(pacman -Q glibc)
-    depends+=("glibc=${glibc#* }")
+    depends+=("glibc>=${glibc#* }")
     local destination="$pkgdir/usr/lib/enzimos-inference/speech" bin="$srcdir/whisper-build/bin"
     install -Dm755 "$bin/whisper-cli" "$destination/whisper-cli"
     cp -a "$bin"/libggml*.so* "$bin"/libwhisper.so* "$destination/"

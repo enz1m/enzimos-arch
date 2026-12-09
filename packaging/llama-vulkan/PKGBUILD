@@ -35,7 +35,7 @@ build() {
 package() {
     local glibc
     glibc=$(pacman -Q glibc)
-    depends+=("glibc=${glibc#* }")
+    depends+=("glibc>=${glibc#* }")
     local destination="$pkgdir/usr/lib/enzimos-inference/vulkan" bin="$srcdir/llama-build/bin"
     install -Dm755 "$bin/llama-server" "$destination/llama-server"
     cp -a "$bin"/libggml*.so* "$bin"/libllama*.so* "$bin"/libmtmd.so* "$destination/"

@@ -51,7 +51,7 @@ build() {
 package() {
     local glibc
     glibc=$(pacman -Q glibc)
-    depends+=("glibc=${glibc#* }")
+    depends+=("glibc>=${glibc#* }")
     local destination="$pkgdir/usr/lib/enzimos-inference/cpu"
     local bin="$srcdir/llama-build/bin"
     install -Dm755 "$bin/llama-server" "$destination/llama-server"

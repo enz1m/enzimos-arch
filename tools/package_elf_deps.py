@@ -138,6 +138,20 @@ def offers(databases):
 
 
 @cache
+def versions(databases):
+    found = {}
+    for value in offers(databases):
+        package, sep, version = value.partition("=")
+        if sep and "<" not in package and ">" not in package and not package.endswith(".so"):
+            found.setdefault(package, []).append(version)
+    return found
+
+
+def vercmp(left, right):
+    return int(subprocess.check_output(["vercmp", left, right], text=True))
+
+
+@cache
 def owner(name, bits):
     libdir = Path("/usr/lib" if bits == "64" else "/usr/lib32")
     library = libdir / name
@@ -166,14 +180,23 @@ def dependencies_for(name, bits, databases):
         if matches:
             return matches
     fallback = owner(name, bits)
-    if fallback is None or (databases and fallback not in offers(databases)):
+    if fallback is None:
         return ()
+    package, version = fallback.split("=", 1)
+    # The owner exports no SONAME provide, so the build version is a floor: an exact pin
+    # would block every later upgrade of the owner, such as a glibc point release.
+    floor = f"{package}>={version}"
+    if databases and not any(vercmp(offered, version) >= 0
+                             for offered in versions(databases).get(package, ())):
+        return ()
+    # Archives built with the earlier exact pin still cover the edge while that owner is offered.
+    exact = (fallback,) if (fallback in offers(databases) if databases else installed(fallback)) else ()
     provide = RELEASE_SYMBOLS.get(name)
     if provide:
-        release = f"{provide}={fallback.split('=', 1)[1].rsplit('-', 1)[0]}"
+        release = f"{provide}={version.rsplit('-', 1)[0]}"
         if (release in offers(databases)) if databases else installed(release):
-            return (release, fallback)
-    return (fallback,)
+            return (release, floor, *exact)
+    return (floor, *exact)
 
 
 def requirements(objects, paths, databases=()):

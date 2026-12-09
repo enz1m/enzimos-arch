@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Owners without a SONAME provide become version floors, not exact pins."""
+import io
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import package_elf_deps as deps  # noqa: E402
+
+
+def database(directory, name, packages):
+    path = Path(directory) / f"{name}.db"
+    with tarfile.open(path, "w:gz") as archive:
+        for package, version, provides in packages:
+            body = f"%NAME%\n{package}\n\n%VERSION%\n{version}\n\n"
+            if provides:
+                body += "%PROVIDES%\n" + "\n".join(provides) + "\n\n"
+            data = body.encode()
+            item = tarfile.TarInfo(f"{package}-{version}/desc")
+            item.size = len(data)
+            archive.addfile(item, io.BytesIO(data))
+    return path
+
+
+class Floors(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.owners = {"libc.so.6": "glibc=2.44+r78+gfcfb867c58ab-1",
+                       "libonnxruntime.so.1": "onnxruntime-cpu=1.29.0-2"}
+        self.saved = deps.owner
+        deps.owner = lambda name, bits: self.owners.get(name)
+        for cached in (deps.offers, deps.versions):
+            cached.cache_clear()
+
+    def tearDown(self):
+        deps.owner = self.saved
+        self.tmp.cleanup()
+
+    def db(self, glibc):
+        return (database(self.tmp.name, "core", [
+            ("glibc", glibc, []),
+            ("onnxruntime-cpu", "1.29.0-3", ["onnxruntime=1.29.0"]),
+        ]),)
+
+    def test_glibc_point_release_keeps_the_floor_satisfied(self):
+        wanted = deps.dependencies_for("libc.so.6", "64", self.db("2.44+r95+ga19add984c22-1"))
+        self.assertEqual(wanted, ("glibc>=2.44+r78+gfcfb867c58ab-1",))
+
+    def test_matching_owner_also_accepts_an_existing_exact_pin(self):
+        wanted = deps.dependencies_for("libc.so.6", "64", self.db("2.44+r78+gfcfb867c58ab-1"))
+        self.assertEqual(wanted, ("glibc>=2.44+r78+gfcfb867c58ab-1", "glibc=2.44+r78+gfcfb867c58ab-1"))
+
+    def test_older_target_owner_is_not_a_provider(self):
+        self.assertEqual(deps.dependencies_for("libc.so.6", "64", self.db("2.43+r1-1")), ())
+
+    def test_release_symbols_keep_the_release_provide(self):
+        wanted = deps.dependencies_for("libonnxruntime.so.1", "64", self.db("2.44+r95-1"))
+        self.assertEqual(wanted[:2], ("onnxruntime=1.29.0", "onnxruntime-cpu>=1.29.0-2"))
+
+    def test_generated_requirements_use_the_floor(self):
+        objects = [("/usr/bin/tool", "64", {"NEEDED": ["libc.so.6"]})]
+        result = deps.requirements(objects, {"/usr/bin/tool": None}, self.db("2.44+r95+ga19add984c22-1"))
+        self.assertEqual(result, {"glibc>=2.44+r78+gfcfb867c58ab-1"})
+
+
+if __name__ == "__main__":
+    unittest.main()

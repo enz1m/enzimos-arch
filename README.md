@@ -198,9 +198,9 @@ tools/package_elf_deps.py check OUTPUT/*.pkg.tar.zst
 
 Run these commands in the Arch build environment. Each external `DT_NEEDED`
 entry requires an advertised, versioned SONAME dependency. If the owning
-package exports no such provide, the tool uses the exact installed owner
-version. This makes upgrades of such providers require new builds even when
-their ABI stays stable. Same-archive libraries qualify when the consumer can
+package exports no such provide, the tool requires the installed owner version
+or newer, such as `glibc>=VERSION`, so the owner's later releases still satisfy
+it. Same-archive libraries qualify when the consumer can
 find them in its recorded loader search path or the standard library directory.
 Keep ordinary dependencies for runtime tools, plugins and libraries loaded
 through `dlopen`.
@@ -208,7 +208,7 @@ through `dlopen`.
 To check packages against an intended distribution, pass repeatable
 `--target-db` arguments before the subcommand, in Pacman repository priority
 order. Pass the same arguments to `build-repo` or `build-os-repo` to run
-the coverage check on all selected archives before signing. A fallback exact owner must also exist in those databases. Use
+the coverage check on all selected archives before signing. A fallback owner must be offered at that version or newer in those databases. Use
 `check --audit` for tab-delimited filename, package, installed ELF path,
 NEEDED, ELF class, dependency and result. Check package-level availability
 with `tools/check-sonames --exact-packages --json`. Pass higher-priority
