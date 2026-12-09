@@ -2,56 +2,56 @@
   "enzimos-agent-harness": {
     "commit": "d41c29f1e11af94c7592cbac35d8b7fc3153ae9e",
     "version": "0.2.0",
-    "release": 2,
+    "release": 4,
     "rust": "1.95.0"
   },
   "enzimos-app-permissions": {
     "commit": "7a807a5bac8262f80ac5237a7e23446240a3c974",
     "version": "0.2.0",
-    "release": 4,
+    "release": 5,
     "rust": "1.95.0"
   },
   "enzimos-background-apps": {
     "commit": "dd70314d813b0df32db6982390cb70bbfce2a895",
     "version": "0.2.0",
-    "release": 4,
+    "release": 5,
     "rust": "1.95.0"
   },
   "enzimos-developer-tools": {
     "commit": "47a22243624de3c4714d8d4fbc2d999383360b01",
     "version": "0.2.0",
-    "release": 2,
+    "release": 3,
     "rust": "1.95.0"
   },
   "enzui-mcp-center": {
     "commit": "6de1d5c0ee7fdb80e48f0c3a3dabbb5b0f29c402",
     "version": "0.1.0",
-    "release": 17,
+    "release": 18,
     "rust": "1.95.0"
   },
   "enzimos-phone-link": {
     "commit": "a015d238ff9ce2aae08e0ba126584972c1190fbd",
     "version": "0.1.0",
-    "release": 5,
+    "release": 6,
     "rust": "1.99.1"
   },
   "enzimos-remote-access": {
     "commit": "2b1510fe02efc7ea25407e2c184d475cee14153b",
     "version": "0.1.0",
-    "release": 98,
+    "release": 99,
     "rust": "1.95.0"
   },
   "enzimos-rust-remote-access": {
     "repo": "enzimos-remote-access",
     "commit": "2b1510fe02efc7ea25407e2c184d475cee14153b",
     "version": "0.2.0",
-    "release": 7,
+    "release": 8,
     "rust": "1.95.0"
   },
   "enzimos-ai-gateway": {
     "commit": "70ad69e841991a526e7e9bd81a18a28fcb2a3467",
     "version": "0.2.1",
-    "release": 2,
+    "release": 3,
     "rust": "1.99.1"
   }
 }

@@ -3,56 +3,56 @@
     "repo": "files",
     "commit": "9c151db1593081b0f6fb5b00aae43a94896a2920",
     "version": "0.1.16",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-terminal": {
     "repo": "terminal",
     "commit": "74f790f5ebf2899aa55629270c99f5abff360ffd",
     "version": "0.1.11",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-store": {
     "repo": "store",
     "commit": "52dd5330516b0e1b39dac4c7b70583e1e96b68c5",
     "version": "0.1.17",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-text": {
     "repo": "text",
     "commit": "4bbf1c35a9d143369ca7738bc7751ca99ae16e85",
     "version": "0.1.14",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-task-manager": {
     "repo": "task-manager",
     "commit": "0b18757e5ccb35de4b2cda82995a21a92db7b65c",
     "version": "0.1.12",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-music": {
     "repo": "music",
     "commit": "d4b14dd8ce135c13a63e14bd812ba5aa1b2e352e",
     "version": "0.2.6",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-mail": {
     "repo": "mail",
     "commit": "570d5ba2fbbeb2fd56971bf54150381ce9c722dc",
     "version": "0.1.12",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-photos": {
     "repo": "photos",
     "commit": "5d0284a5c5a907ec3a52d801a4250cccfa8f10ab",
     "version": "0.1.13",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-reader": {

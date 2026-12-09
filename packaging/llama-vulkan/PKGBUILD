@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-llama-vulkan
 pkgver=0.1.1
-pkgrel=1
+pkgrel=2
 pkgdesc='Vulkan llama.cpp runtime for enzimOS'
 arch=('x86_64')
 url='https://github.com/ggml-org/llama.cpp'

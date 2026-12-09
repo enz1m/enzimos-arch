@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-sherpa-onnx-cpu
 pkgver=1.13.8
-pkgrel=3
+pkgrel=4
 pkgdesc='CPU speech recognition runtime for enzimOS'
 arch=('x86_64')
 url='https://github.com/k2-fsa/sherpa-onnx'
