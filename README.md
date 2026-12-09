@@ -161,6 +161,7 @@ tests/test-pacman-conf
 tests/test-display-manager
 tests/test-safeguards
 tests/test-flatpak-auto-update
+tests/test-mimeapps
 ```
 
 ## License

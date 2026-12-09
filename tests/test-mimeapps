@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Every association removed for other desktops stays enzUI's default, one app per type.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+removed=$(sed -n '/^\[Removed Associations\]/,/^\[/{/=/p}' "$here/packaging/mimeapps.list" | sed 's/;$//' | sort)
+defaults=$(sed -n '/^\[Default Applications\]/,/^\[/{/=/p}' "$here/packaging/enzui-mimeapps.list" | sort)
+[[ -n $removed && $removed == "$defaults" ]] || { echo "FAIL: removed associations and enzUI defaults differ"; diff <(echo "$removed") <(echo "$defaults"); exit 1; }
+duplicates=$(cut -d= -f1 <<< "$removed" | uniq -d)
+[[ -z $duplicates ]] || { echo "FAIL: types with more than one app: $duplicates"; exit 1; }
+grep -q 'etc/xdg/mimeapps.list' "$here/packaging/PKGBUILD"
+echo "ok other desktops lose the enzimOS apps' associations and enzUI keeps them"
