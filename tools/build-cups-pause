@@ -4,14 +4,14 @@ set -euo pipefail
 export PATH=/usr/bin:/bin
 [[ $# == 1 && ! -e $1 ]] || { echo "Usage: $0 NEW_OUTPUT_DIRECTORY" >&2; exit 2; }
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-commit=17f067f13fde2018fd2b5d1a6b186f3d89263c62
-pkgver=2.4.20.r93.g${commit:0:8}
+commit=649c442beca9ca6b30f35d88e3e333a0765ab38c
+pkgver=2.4.21.r4.g${commit:0:8}
 mkdir -p -- "$1"
 output=$(realpath -- "$1")
 recipe=$output/recipe
-git clone --quiet --depth 1 --branch 2-2.4.20-2 \
+git clone --quiet --depth 1 --branch 2-2.4.21-1 \
     https://gitlab.archlinux.org/archlinux/packaging/packages/cups.git "$recipe"
-[[ $(git -C "$recipe" rev-parse HEAD) == b204d27fd8b2b0549df2523fa894fcf923fca0fc ]]
+[[ $(git -C "$recipe" rev-parse HEAD) == dea49a197b48f9a85b112e2180a36ed3c1e38282 ]]
 cp "$root/packaging/cups/pause-after-current.patch" "$recipe/"
 COMMIT=$commit PKGVER=$pkgver python3 - "$recipe/PKGBUILD" <<'PYTHON'
 import hashlib
@@ -32,19 +32,18 @@ def swap(old, new):
     text = text.replace(old, new)
 
 
-swap("pkgver=2.4.20\npkgrel=2\n", f"pkgver={pkgver}\npkgrel=1\n")
+swap("pkgver=2.4.21\npkgrel=1\n", f"pkgver={pkgver}\npkgrel=1\n")
 swap("'libusb' 'avahi'  'systemd' 'libpaper') # 'git')", "'libusb' 'avahi'  'systemd' 'libpaper' 'git')")
 swap("source=(https://github.com/OpenPrinting/cups/releases/download/v${pkgver}/cups-${pkgver}-source.tar.gz{,.sig}\n",
      f"source=(\"cups-${{pkgver}}::git+https://github.com/OpenPrinting/cups.git#commit={commit}\"\n")
-# The 2.4.x branch already contains the Issue 1751 fix.
-swap("        # upstream fixes\n        0001-Fix-regression-with-temporary-queues-Issue-1751.patch\n)",
-     "        pause-after-current.patch\n)")
-swap("sha256sums=('ab4d9cd7f3e58060091d2b24972223d6401675f11c49b65abf4f6ef31dea22ff'\n            'SKIP'\n",
+swap("        # upstream fixes\n)", "        pause-after-current.patch\n)")
+swap("sha256sums=('7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f'\n            'SKIP'\n",
      "sha256sums=('SKIP'\n")
-swap("            '590d933d9e5fe03016b91d6122432591ad91b35a343bb25a3cf13623cfe9e10c')",
+swap("            '8becc2ad17787ef755fb77f83a87cf52f1a38154c5dde0f4a0051e06a0583fb9')",
+     "            '8becc2ad17787ef755fb77f83a87cf52f1a38154c5dde0f4a0051e06a0583fb9'\n"
      f"            '{hashlib.sha256(patch).hexdigest()}')")
-swap("  # fix https://github.com/OpenPrinting/cups/issues/1751\n"
-     "  patch -Np1 -i \"${srcdir}\"/0001-Fix-regression-with-temporary-queues-Issue-1751.patch\n",
+swap("  patch -Np1 -i \"${srcdir}\"/guid.patch\n",
+     "  patch -Np1 -i \"${srcdir}\"/guid.patch\n"
      "  patch -Np1 -i \"${srcdir}\"/pause-after-current.patch\n")
 swap("prepare() {\n  cd \"${pkgbase}\"-${pkgver}\n",
      "prepare() {\n  cd \"${pkgbase}\"-${pkgver}\n"
