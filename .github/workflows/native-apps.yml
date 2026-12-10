@@ -53,8 +53,9 @@ jobs:
           output="$RUNNER_TEMP/app-package"
           install -d -m 0777 "$output"
           sandbox_options=()
-          if [[ $APP == enzimos-calendar ]]; then
-            # Reminder fixtures create their own user namespace and proc mount.
+          if [[ $APP == enzimos-calendar || $APP == enzimos-files ]]; then
+            # Calendar's reminder fixtures and Files' cross-filesystem Trash tests
+            # create their own user and mount namespaces.
             sandbox_options=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined
                              --security-opt systempaths=unconfined)
             # The runner's AppArmor policy otherwise drops capabilities inside new user namespaces.
