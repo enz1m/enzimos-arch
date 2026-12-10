@@ -94,12 +94,14 @@ ExecStart=/usr/bin/greetd --config /etc/greetd/enzui.toml
 
 
 def build_greeter(export, manifest, output, release, package, target_databases):
-    files = []
+    files, links = [], []
     for row in manifest['files']:
         if row.get('component') != 'greeter':
             continue
         rel = row['path'].lstrip('/')
-        if rel == 'etc/greetd/config.toml':
+        if row['type'] == 'symlink':
+            links.append((rel, row['target']))
+        elif rel == 'etc/greetd/config.toml':
             files.append((export / rel, 'etc/greetd/enzui.toml', 0o644))
         else:
             files.append((export / rel, rel, int(row['mode'], 8)))
@@ -107,10 +109,10 @@ def build_greeter(export, manifest, output, release, package, target_databases):
     output.parent.mkdir(parents=True, exist_ok=True)
     dropin.write_text(GREETD_DROPIN)
     files.append((dropin, 'usr/lib/systemd/system/greetd.service.d/enzui.conf', 0o644))
-    depends = sorted({'enzui-desktop', 'greetd', *requirements(*mapped(files, []), target_databases)})
+    depends = sorted({'enzui-desktop', 'greetd', *requirements(*mapped(files, links), target_databases)})
     row = package(output, 'enzimos-greeter', files, depends, [],
                   description='The enzimOS login screen for greetd', release=release,
-                  license_identifiers=('MIT',), backups=('etc/greetd/enzui.toml',))
+                  license_identifiers=('MIT',), backups=('etc/greetd/enzui.toml',), links=links)
     (output / 'build.json').write_text(json.dumps({'status': 'PASS-enzimos-greeter-package-built', **row}, indent=2) + '\n')
     return row
 
