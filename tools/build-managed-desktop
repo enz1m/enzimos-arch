@@ -41,6 +41,8 @@ RUNTIME = (
     'python', 'python-pillow', 'sound-theme-freedesktop', 'udisks2', 'util-linux',
     'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',
     'xkeyboard-config', 'xorg-xkbcomp', 'xorg-xwayland',
+    # Default input engines and driverless scanning, so existing systems gain them on update.
+    'fcitx5-rime', 'fcitx5-hangul', 'ipp-usb', 'sane', 'sane-airscan', 'simple-scan',
 )
 
 
