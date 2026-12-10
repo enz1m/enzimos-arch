@@ -34,6 +34,8 @@ DEFAULT_BUILD_TOOLS = Path(__file__).resolve().parent.parent.parent.parent / 'to
 
 # Components of the export left out on a system with its own login manager.
 EXCLUDED_COMPONENTS = {'greeter'}
+# enzimos-desktop owns the add-on's MIME defaults, one app per type.
+EXCLUDED_PATHS = {'etc/xdg/enzui-mimeapps.list'}
 EXCLUDED_TOOLS = {'greetd'}
 # Bundle libraries without versioned SONAME provides so host upgrades cannot break the compositor.
 BUNDLED = ('libabsl_', 'libglslang', 'libSPIRV')
@@ -136,9 +138,9 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     xwayland = verify_xwayland(export, manifest)
     files, links = [], []
     for row in manifest['files']:
-        if row.get('component') in EXCLUDED_COMPONENTS:
-            continue
         rel = row['path'].lstrip('/')
+        if row.get('component') in EXCLUDED_COMPONENTS or rel in EXCLUDED_PATHS:
+            continue
         if row['type'] == 'symlink':
             links.append((rel, row['target']))
         else:
