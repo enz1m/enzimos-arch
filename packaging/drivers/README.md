@@ -43,7 +43,7 @@ updates and plain `pacman -Syu`. Retry signs the rebuilt module the same way.
 | Driver | Package | Source | Policy | Badge | Why this source |
 | --- | --- | --- | --- | --- | --- |
 | Intel IPU6 / IPU7 camera | `enzimos-driver-intel-camera` (this directory) | ours | automatic (IPU6), offered (IPU7) | free | Arch ships `libcamera`, `libcamera-ipa` and `pipewire-libcamera`; the package depends on them and adds the WirePlumber rule that hides the raw IPU nodes. |
-| Broadcom STA Wi-Fi | `broadcom-wl` if Arch publishes it for every installed kernel, else `broadcom-wl-dkms` | Arch | offered, only when no kernel driver claims the chip | proprietary | Arch has `broadcom-wl-dkms` in `extra`; it no longer publishes a prebuilt `broadcom-wl`. |
+| Broadcom STA Wi-Fi | `broadcom-wl` if Arch publishes it for every installed kernel, else `broadcom-wl-dkms` | Arch | offered, unless another kernel driver already gives the chip a Wi-Fi interface | proprietary | Arch has `broadcom-wl-dkms` in `extra`; it no longer publishes a prebuilt `broadcom-wl`. |
 | Surface touch and pen | `enzimos-ipts-dkms` (`packaging/ipts-dkms`) | ours, DKMS | automatic | free | Arch has no IPTS package; the source comes from the Linux Surface kernel patches. |
 | Broadcom ControlVault 3 fingerprint | `enzimos-driver-cv3-tod` (`packaging/drivers/cv3-tod`) | ours | offered | community | Arch's `libfprint` has no TOD loader and no CV3 driver. |
 | Face unlock (infrared camera) | `enzimos-face-unlock` | ours | offered | community | Howdy is not in the Arch repositories. |
@@ -73,7 +73,7 @@ Driver {
     policy: Policy::Offered,       // Automatic only for Licence::Free
     licence: Licence::Community,   // Free, Community or Proprietary
     condition: Condition::CaptureFormat(b"GREY"), // or Modalias(&["usb:v0A5Cp5843*"])
-    unbound_only: false,           // true: only devices no kernel driver claimed
+    unserved_only: false,          // true: only devices without another driver's network interface
 }
 ```
 
