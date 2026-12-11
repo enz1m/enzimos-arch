@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-driver-broadcom-wl
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Broadcom 802.11 Linux STA Wi-Fi driver for chips without an open driver'
+arch=(any)
+url=https://enzim.dev
+license=(MIT)
+# DKMS builds the module for both installed kernels; the live update signs it for Secure Boot.
+depends=(broadcom-wl-dkms dkms linux-headers linux-lts-headers)

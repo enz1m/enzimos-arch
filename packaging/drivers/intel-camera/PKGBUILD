@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-driver-intel-camera
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Camera support for laptops with Intel IPU6 and IPU7 MIPI cameras'
+arch=(any)
+url=https://enzim.dev
+license=(MIT)
+# The kernel drivers, sensor drivers and IPU firmware are already in the base system.
+# libcamera's simple pipeline and software ISP turn the raw sensor stream into video.
+depends=(libcamera libcamera-ipa pipewire-libcamera)
+source=(50-enzimos-intel-camera.conf)
+sha256sums=(SKIP)
+
+package() {
+    install -Dm644 50-enzimos-intel-camera.conf \
+        "$pkgdir/usr/share/wireplumber/wireplumber.conf.d/50-enzimos-intel-camera.conf"
+}
