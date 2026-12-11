@@ -428,6 +428,8 @@ install() {
     # Packages brought in by the normal Arch upgrade belong to the original system.
     say "Installing ${packages[*]}"
     pacman -Qq | LC_ALL=C sort -u > "${STATE}.before"
+    # Later add-on updates can pull new dependencies; removal tells them from the host's by this list.
+    if [[ $fresh_install == 1 ]]; then sed 's/^/present-package /' "${STATE}.before" >> "$STATE"; fi
     trap finish_package_transaction EXIT
     pacman -S --needed "${NOCONFIRM[@]}" "${targets[@]}" || transaction_result=$?
     finish_package_transaction
@@ -582,7 +584,7 @@ remove() {
     fi
     # No recursive orphan removal: an unused dependency may predate this install.
     # Normal dependency checks protect packages added by the user afterwards.
-    local installed=() native_packages remaining retained_native current_packages entry package unit
+    local installed=() native_packages remaining retained_native current_packages entry package unit orphans_before=
     local candidate_units=() removed_units=()
     native_packages=
     # Independently installed apps still need their shared Flatpak runtime.
@@ -606,6 +608,7 @@ remove() {
         mapfile -t candidate_units < <(pacman -Ql "${installed[@]}" | awk \
             '$2 ~ "^/usr/lib/systemd/(system|user)/[^/@]+\\.(service|timer|socket|target)$" {
                 n = split($2, part, "/"); print $1 " " part[n-1] " " part[n] }')
+        orphans_before=$(pacman -Qqdtt | LC_ALL=C sort -u) || true
         pacman -R --unneeded "${NOCONFIRM[@]}" "${installed[@]}" || return $?
     fi
     current_packages=$(pacman -Qq) || die "cannot read remaining packages; keeping the removal journal"
@@ -621,6 +624,10 @@ remove() {
         printf '    %s\n' "${still[@]}"
         return 1
     fi
+    if (( ${#installed[@]} )) && ! remove_added_dependencies "$orphans_before"; then
+        say "Some dependencies pulled in by enzimOS updates are still installed; pacman -Qdtt lists unused ones."
+    fi
+    current_packages=$(pacman -Qq) || die "cannot read remaining packages; keeping the removal journal"
     local kind removed_system_units=()
     for entry in "${candidate_units[@]}"; do
         read -r package kind unit <<< "$entry"
@@ -650,6 +657,28 @@ remove() {
     rm -f "$STATE"
     rmdir --ignore-fail-on-non-empty -- "$(dirname "$STATE")" 2>/dev/null || true
     say "enzimOS removed. Your previous desktop and credential provider are kept."
+}
+
+# Dependencies that add-on updates pulled after installation are not in the journal.
+# Once the enzimOS packages are gone, the ones nothing needs any more and that the
+# system did not have before installation go too; earlier unused dependencies stay.
+remove_added_dependencies() {
+    local before=$1 baseline added=()
+    baseline=$(awk '$1 == "present-package" {print $2}' "$STATE" | LC_ALL=C sort -u)
+    for _ in 1 2 3 4 5 6 7 8; do
+        mapfile -t added < <(LC_ALL=C comm -23 <({ pacman -Qqdtt || true; } | LC_ALL=C sort -u) \
+            <(LC_ALL=C sort -u <<< "$before") | grep -v '^$')
+        (( ${#added[@]} )) || return 0
+        if [[ -z $baseline ]]; then
+            say "These dependencies were only needed by enzimOS packages; remove them with pacman -Rns if nothing else uses them:"
+            printf '    %s\n' "${added[@]}"
+            return 0
+        fi
+        mapfile -t added < <(LC_ALL=C comm -23 <(printf '%s\n' "${added[@]}" | LC_ALL=C sort -u) \
+            <(printf '%s\n' "$baseline") | grep -v '^$')
+        (( ${#added[@]} )) || return 0
+        pacman -R --unneeded "${NOCONFIRM[@]}" "${added[@]}" || return $?
+    done
 }
 
 status() {

@@ -80,6 +80,8 @@ printf 'desktop-dep\nenzimos-desktop\nkde\nold-orphan\npreinstalled-enzui-app\n'
 pacman() {
     if [[ $1 == -Qq ]]; then cat "$work/packages"; return; fi
     if [[ $1 == -Ql ]]; then return 0; fi
+    # The unused dependency the system had before installation.
+    if [[ $1 == -Qqdtt ]]; then echo old-orphan; return 0; fi
     # Nothing requires these: what an interrupted removal left behind.
     if [[ $1 == -Qqtt ]]; then cat "$work/unrequired" 2>/dev/null; return 0; fi
     if [[ $1 == -Sl ]]; then printf 'enzimos enzimos-desktop 1 [installed]\n'; return; fi

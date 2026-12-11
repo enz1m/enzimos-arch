@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Removal takes out dependencies that add-on updates pulled after installation,
+# and keeps unused dependencies the system already had.
+set -euo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+# shellcheck source=../enzimos-try
+source "$here/enzimos-try"
+STATE=$work/state
+# python-pillow came with an update and needs libraqm; libold was unused before
+# installation; libkept was installed before and only the add-on used it since.
+printf 'ownership-v3\npresent-package libold\npresent-package libkept\npresent-package pacman\n' > "$STATE"
+printf 'libkept\nlibold\npython-pillow\n' > "$work/orphans"
+pacman() {
+    case $1 in
+        -Qqdtt) [[ -s $work/orphans ]] && cat "$work/orphans" || return 1 ;;
+        -R) shift 2
+            echo "$*" >> "$work/removed"
+            grep -vxF -f <(printf '%s\n' "$@") "$work/orphans" > "$work/next" || true
+            [[ " $* " == *" python-pillow "* ]] && echo libraqm >> "$work/next"
+            mv "$work/next" "$work/orphans" ;;
+        *) return 1 ;;
+    esac
+}
+say() { echo "$*" >> "$work/said"; }
+remove_added_dependencies libold
+[[ $(cat "$work/removed") == $'python-pillow\nlibraqm' ]] || { echo "FAIL: removed: $(cat "$work/removed")"; exit 1; }
+[[ $(sort "$work/orphans" | tr '\n' ' ') == 'libkept libold ' ]] || { echo "FAIL: left: $(cat "$work/orphans")"; exit 1; }
+# A journal from before the baseline was recorded only lists them.
+rm "$work/removed"; printf 'ownership-v3\n' > "$STATE"; printf 'libold\npython-pillow\n' > "$work/orphans"
+listed=$(remove_added_dependencies libold)
+[[ ! -e $work/removed ]] || { echo "FAIL: removed without a baseline"; exit 1; }
+[[ $listed == '    python-pillow' ]] || { echo "FAIL: listed: $listed"; exit 1; }
+echo "ok dependencies added by updates are removed, earlier ones kept"

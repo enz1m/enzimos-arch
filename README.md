@@ -88,6 +88,9 @@ screen does not appear, switch to a text console (Ctrl+Alt+F3), sign in and run
 `sudo enzimos-try remove`, or `sudo systemctl disable greetd` and re-enable the
 previous login manager (`sddm`, `gdm`, ...).
 
+`remove` also takes out dependencies that later enzimOS updates pulled in, once
+nothing needs them, but keeps any the system had before installation.
+
 Older journals from the combined upgrade and install are limited to enzimOS
 repository packages on removal. Installations without an ownership journal, or
 with an interrupted journal, require manual review.
@@ -193,6 +196,7 @@ version of each package across both repositories.
 tests/test-pacman-conf
 tests/test-display-manager
 tests/test-safeguards
+tests/test-added-dependencies
 tests/test-flatpak-auto-update
 tests/test-mimeapps
 tests/test-generic-mimeapps
