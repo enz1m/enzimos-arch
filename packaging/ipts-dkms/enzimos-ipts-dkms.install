@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# DKMS builds the driver only for kernels whose headers are installed, and
+# installing headers later builds it. Name the missing headers packages.
+post_install() {
+    local modules pkgbase missing=
+    for modules in /usr/lib/modules/*/; do
+        [[ -f ${modules}pkgbase && ! -d ${modules}build/include ]] || continue
+        read -r pkgbase < "${modules}pkgbase" || continue
+        [[ $pkgbase =~ ^[a-z0-9][a-z0-9._+-]*$ ]] || continue
+        missing+=" ${pkgbase}-headers"
+    done
+    [[ -n $missing ]] || return 0
+    echo "==> The touch driver is built only for kernels with headers installed."
+    echo "==> To build it, install:${missing}"
+    echo "==>   pacman -S${missing}"
+}
