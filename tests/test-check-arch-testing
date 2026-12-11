@@ -133,6 +133,20 @@ class Stages(Fixture):
         self.assertEqual(row["breaks_in"], "stable")
         self.assertEqual(row["scenarios"], ["Arch with the add-on"])
 
+    def test_tracked_rebuild_follows_the_arch_release(self):
+        database(self.ours / "enzimos-os.db", ENZIMOS_OS + [
+            ("libfprint-tod-enzimos", "1.94.100-1", ["fprintd"], [])])
+        database(self.arch / "extra.db", STABLE_EXTRA + [
+            ("libfprint", "1.94.100-2", [], []), ("fprintd", "1.94.5-1", ["libfprint"], [])])
+        self.assertEqual(self.findings(), {}, "an Arch pkgrel rebuild needs nothing")
+        self.repo("extra-testing", [("libfprint", "1.94.100-3", [], [])])
+        self.assertEqual(self.findings(), {})
+        self.repo("extra-testing", [("libfprint", "1.94.101-1", [], [])])
+        row = self.findings()[("libfprint-tod-enzimos", "libfprint=1.94.100")]
+        self.assertEqual(row["breaks_in"], "testing")
+        self.assertEqual(row["scenarios"], ["enzimOS"])
+        self.assertEqual(row["offers_then"], ["libfprint 1.94.101-1 (extra-testing)"])
+
     def test_report_and_exit_status(self):
         self.repo("extra-testing", [("libjxl", "0.14.0-1", [], ["libjxl.so=0.14-64"])])
         output = Path(self.directory.name) / "findings.json"

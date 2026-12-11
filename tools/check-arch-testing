@@ -15,8 +15,10 @@ in pacman.conf order winning. enzimOS lists its own repositories before Arch's;
 an existing Arch system with the add-on lists the enzimos repository after them.
 Every dependency of our packages (library sonames, exact pins and version
 floors) must stay satisfied by each package that satisfies it in stable, once
-the stage replaces that package. The exit status is 1 when any stage
-leaves a dependency unsatisfied.
+the stage replaces that package. A package rebuilt from an Arch release
+(TRACKED) must also match that release's version in each stage. The exit
+status is 1 when any stage leaves a dependency unsatisfied or a tracked
+package behind.
 """
 
 import argparse
@@ -26,6 +28,11 @@ import tarfile
 from pathlib import Path
 
 ARCH_REPOS = ("core", "extra", "multilib")
+# Our packages built from an Arch package's release, which must follow every new one.
+TRACKED = {
+    # fprintd is built against Arch's libfprint and loads this one.
+    "libfprint-tod-enzimos": "libfprint",
+}
 STAGES = ("stable", "testing", "staging")
 
 
@@ -222,6 +229,23 @@ def check(ours, arch):
                     "offers_then": worlds[first].offers(dependency, installed or None),
                 })
                 row["scenarios"].append(scenario)
+        for name, upstream in TRACKED.items():
+            if stable.packages.get(name, ("",))[0] not in repos:
+                continue
+            release = split_evr(stable.packages[name][1])[:2]
+            behind = [stage for stage in STAGES if upstream in worlds[stage].packages
+                      and split_evr(worlds[stage].packages[upstream][1])[:2] != release]
+            if not behind:
+                continue
+            first = behind[0]
+            dependency = f"{upstream}={release[1]}"
+            row = findings.setdefault((name, dependency, first), {
+                "package": name, "version": stable.packages[name][1], "dependency": dependency,
+                "breaks_in": first, "scenarios": [],
+                "stable_offers": stable.offers(upstream),
+                "offers_then": worlds[first].offers(upstream),
+            })
+            row["scenarios"].append(scenario)
     order = {stage: index for index, stage in enumerate(STAGES)}
     rows = sorted(findings.values(), key=lambda row: (order[row["breaks_in"]], row["package"], row["dependency"]))
     return {"repositories": available, "findings": rows}
@@ -250,7 +274,8 @@ def markdown(result):
             "<br>".join(row["offers_then"]) or "nothing",
             ", ".join(row["scenarios"])))
     lines += ["", "Rebuild the listed packages against the new libraries before the update reaches "
-              "stable; until then `pacman -Syu` stops on these systems."]
+              "stable; until then `pacman -Syu` stops on these systems. A tracked package "
+              f"({', '.join(sorted(TRACKED))}) is rebuilt from the named Arch release instead."]
     return "\n".join(lines) + "\n"
 
 
