@@ -8,8 +8,8 @@
   },
   "enzimos-terminal": {
     "repo": "terminal",
-    "commit": "52826e299b9732f957afd28ead406a663ff25d28",
-    "version": "0.1.13",
+    "commit": "239fd009ee23c17689c58512d08acbc38219cf40",
+    "version": "0.1.14",
     "release": 1,
     "rust": "1.99.1"
   },
