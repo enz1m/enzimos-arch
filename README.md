@@ -86,7 +86,9 @@ software tools remain in charge of updates.
 `--greeter` replaces the login manager from the next boot. If the enzimOS login
 screen does not appear, switch to a text console (Ctrl+Alt+F3), sign in and run
 `sudo enzimos-try remove`, or `sudo systemctl disable greetd` and re-enable the
-previous login manager (`sddm`, `gdm`, ...).
+previous login manager (`sddm`, `gdm`, ...). GNOME locks the screen only under
+GDM, so GNOME sessions started from the enzimOS login screen have no screen
+lock; enzUI sessions use their own.
 
 `remove` also takes out dependencies that later enzimOS updates pulled in, once
 nothing needs them, but keeps any the system had before installation.

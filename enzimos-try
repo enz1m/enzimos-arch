@@ -370,6 +370,8 @@ install() {
     [[ $WITH_GREETER == 1 ]] && echo "  - replace your login screen with the enzimOS one from the next boot (currently: $(current_display_manager)); \`enzimos-try remove\` restores it"
     [[ $WITH_GREETER == 1 && $(current_display_manager) == greetd.service ]] \
         && echo "  - note: greetd is your login manager; it will show the enzimOS login screen instead of its current greeter"
+    [[ $WITH_GREETER == 1 && $(current_display_manager) == gdm.service ]] \
+        && echo "  - note: GNOME locks the screen only under GDM, so GNOME sessions started from the enzimOS login screen have no screen lock"
     local duplicates
     mapfile -t duplicates < <(duplicate_flatpaks)
     if (( ${#duplicates[@]} )); then
