@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 pkgname=enzimos-ipts-dkms
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Intel Precise Touch and Stylus driver from Linux Surface'
 arch=(any)
 url=https://github.com/linux-surface/linux-surface
 license=(GPL-2.0-only)
-# Both installed kernels need headers, or DKMS builds nothing when Settings installs the driver.
-depends=(dkms linux-headers linux-lts-headers)
+# The driver install adds headers for each installed kernel, whichever kernels those are.
+depends=(dkms)
 makedepends=(git)
 _commit=9cd223c411499a6f66f2f5ae62e647a29390f9d0
 source=("ipts.patch::${url}/raw/${_commit}/patches/7.2/0005-ipts.patch"
