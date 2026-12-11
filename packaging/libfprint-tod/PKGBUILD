@@ -1,37 +1,43 @@
 # SPDX-License-Identifier: MIT
-# Arch's libfprint release with the Touch OEM Drivers (TOD) loader merged in, so community
-# fingerprint drivers can be installed as plugins. Without a plugin the loader finds nothing and
-# the library behaves exactly like Arch's.
+# Arch's libfprint release with the Touch OEM Drivers (TOD) loader merged in, for community
+# fingerprint drivers. It never replaces Arch's libfprint: the libraries live in a private
+# directory, and only fprintd loads them, through a drop-in that sets its library path. Removing
+# this package leaves fprintd on Arch's libfprint again.
 #
 # tod-1.94.100.patch is the libfprint-tod branch (tag v1.94.10+tod1) merged with upstream tag
 # v1.94.100: `git diff v1.94.100 <merge> -- . ':!tests' ':!.gitlab-ci' ':!.gitlab-ci.yml' ':!.ci'`.
 # The only conflict was the project version, which keeps upstream's value: libfprint-2 then reports
 # 1.94.100 and the TOD library 1.94.100+tod1.
-pkgname=libfprint
+#
+# Rebuild for every new Arch libfprint release: fprintd is built against Arch's library and runs
+# on this one. tools/check-arch-testing reports when the two differ.
+pkgname=libfprint-tod-enzimos
 pkgver=1.94.100
-pkgrel=2.1
-pkgdesc='Library for fingerprint readers, with the TOD driver loader'
+pkgrel=1
+pkgdesc='libfprint with the TOD driver loader, used by fprintd for community fingerprint drivers'
 arch=(x86_64)
 url='https://fprint.freedesktop.org/'
 license=(LGPL-2.1-or-later)
-depends=(libgcc glib2 glibc libgudev libgusb openssl pixman)
+depends=(fprintd libgcc glib2 glibc libgudev libgusb openssl pixman)
 makedepends=(git glib2-devel gobject-introspection meson python-cairo python-gobject systemd)
 checkdepends=(cairo umockdev)
-provides=(libfprint-2.so libfprint-tod libfprint-2-tod.so)
-groups=(fprint)
 # The TOD library binds its versioned symbols with .symver; link-time optimisation drops them and
 # a plugin then fails to link against fpi_ssm_new_full@LIBFPRINT_TOD_1_1.92.
 options=(!lto)
 source=("git+https://gitlab.freedesktop.org/libfprint/libfprint.git?signed#tag=v$pkgver"
-        tod-1.94.100.patch)
+        tod-1.94.100.patch
+        fprintd-library-path.conf)
 b2sums=('56cbe62a6d4b98d1de90f45bae8de605418802d1b4d8d5dc55a8557a65045b115df51daf8385decdebd8aea79c86103467d5a327cbd461030d450f0e15466d08'
-        '577f184fd29dc3a6557df8c515764658993a81cc054cde6da39568290e5e2d375dd0e702ba4c89817c99a5bfd89ddfb5ef5a7184b0b2aafec456a8f01e993fed')
+        '577f184fd29dc3a6557df8c515764658993a81cc054cde6da39568290e5e2d375dd0e702ba4c89817c99a5bfd89ddfb5ef5a7184b0b2aafec456a8f01e993fed'
+        '1887e7756f8a4edd42fa7a9ef5a6bc895117c73608956143de878798625b08264ec01253fa2a5224b3149f51141aa0c7b48a01a44945dcd8647dec8a11b3feef')
 validpgpkeys=(
   D4C501DA48EB797A081750939449C2F50996635F # Marco Trevisan (Treviño) <mail@3v1n0.net>
 )
 
+_private=usr/lib/libfprint-tod-enzimos
+
 prepare() {
-  cd $pkgname
+  cd libfprint
   patch -Np1 < ../tod-1.94.100.patch
 }
 
@@ -43,7 +49,7 @@ build() {
     -D tod=true
   )
 
-  arch-meson $pkgname build "${meson_options[@]}"
+  arch-meson libfprint build "${meson_options[@]}"
   meson compile -C build
 }
 
@@ -52,6 +58,37 @@ check() {
 }
 
 package() {
-  meson install -C build --destdir "$pkgdir"
+  local stage="$srcdir/stage"
+  rm -rf "$stage"
+  meson install -C build --destdir "$stage"
+
+  install -d "$pkgdir/$_private"
+  cp -P "$stage"/usr/lib/libfprint-2.so* "$stage"/usr/lib/libfprint-2-tod.so* "$pkgdir/$_private/"
+
+  # Headers and pkg-config data for building plugins, all private. The TOD branch keeps its own
+  # order of the public enums (FpDeviceType differs from upstream's), so a plugin must compile
+  # against these public headers, never Arch's. The plugin directory stays where the loader
+  # looks for it.
+  install -d "$pkgdir/usr/include/libfprint-tod-enzimos"
+  cp -r "$stage/usr/include/libfprint-2" "$pkgdir/usr/include/libfprint-tod-enzimos/"
+  local version
+  version=$(sed -n 's/^Version: //p' "$stage/usr/lib/pkgconfig/libfprint-2-tod-1.pc")
+  install -Dm644 /dev/stdin "$pkgdir/usr/lib/pkgconfig/libfprint-2-tod-1.pc" <<EOF
+prefix=/usr
+includedir=\${prefix}/include/libfprint-tod-enzimos
+libdir=\${prefix}/lib/libfprint-tod-enzimos
+
+tod_driversdir=\${prefix}/lib/libfprint-2/tod-1
+
+Name: libfprint-2-tod
+Description: Private Libfprint Touch Drivers API
+Version: $version
+Requires.private: gio-unix-2.0 >= 2.68, gobject-2.0 >= 2.68, gusb >= 0.2.0
+Libs: -L\${libdir} -lfprint-2-tod
+Cflags: -I\${includedir}/libfprint-2/tod-1 -I\${includedir}/libfprint-2
+EOF
+
   install -d "$pkgdir/usr/lib/libfprint-2/tod-1"
+  install -Dm644 "$srcdir/fprintd-library-path.conf" \
+    "$pkgdir/usr/lib/systemd/system/fprintd.service.d/enzimos-libfprint-tod.conf"
 }

@@ -48,11 +48,14 @@ updates and plain `pacman -Syu`. Retry signs the rebuilt module the same way.
 | Broadcom ControlVault 3 fingerprint | `enzimos-driver-cv3-tod` (`packaging/drivers/cv3-tod`) | ours | offered | community | Arch's `libfprint` has no TOD loader and no CV3 driver. |
 | Face unlock (infrared camera) | `enzimos-face-unlock` | ours | offered | community | Howdy is not in the Arch repositories. |
 
-Community fingerprint drivers are libfprint TOD plugins. They need the
-`libfprint` built in `packaging/libfprint-tod`: Arch's release with the TOD
-loader merged in, which replaces Arch's package from `enzimos-os` on every
-system. Without a plugin the loader finds nothing, so it changes nothing on
-machines without such a reader.
+Community fingerprint drivers are libfprint TOD plugins. They depend on
+`libfprint-tod-enzimos` (`packaging/libfprint-tod`): Arch's libfprint release
+with the TOD loader merged in. It never replaces Arch's `libfprint`. Its
+libraries live in `/usr/lib/libfprint-tod-enzimos`, and a drop-in points only
+fprintd at them, so a plain `pacman -Syu` never pulls it in. Removing the driver
+removes it as an unneeded dependency, and fprintd uses Arch's library again.
+Rebuild it for every Arch `libfprint` release; the Arch testing watch reports
+when the two differ.
 
 The face unlock package comes from its own task. Their rows appear in
 Settings as soon as `enzimos-os` publishes those package names; until then the

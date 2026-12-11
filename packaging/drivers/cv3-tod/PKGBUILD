@@ -3,13 +3,13 @@
 # Offered, never installed automatically: it is an independent reverse-engineered driver.
 pkgname=enzimos-driver-cv3-tod
 pkgver=0.1.0
-pkgrel=1
-_commit=3a4acc449bcffbd18a254a199cf9787e178a61ac
+pkgrel=2
+_commit=3978250047ec57ff5da28a596ddd645807bde8ee
 pkgdesc='Community driver for the Dell/Broadcom ControlVault 3 fingerprint reader'
 arch=(x86_64)
 url=https://github.com/enz1m/cv3-tod
 license=(MIT)
-depends=(libfprint-tod fprintd glib2 libgusb gcc-libs glibc)
+depends=(libfprint-tod-enzimos fprintd glib2 libgusb gcc-libs glibc)
 makedepends=(git rust pkgconf)
 # The plugin binds libfprint's versioned TOD symbols; link-time optimisation would drop them.
 options=(!lto)
@@ -31,6 +31,8 @@ build() {
 check() {
   cd cv3-tod
   export CARGO_HOME="$srcdir/cargo-home"
+  # The tests load the plugin's libraries the way fprintd does.
+  export LD_LIBRARY_PATH=/usr/lib/libfprint-tod-enzimos
   cargo test --frozen --workspace
   ./scripts/check-tod-link.sh target/release/libcv3_tod.so
   ./scripts/check-tod-class.sh target/release/libcv3_tod.so
