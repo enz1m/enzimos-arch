@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+# Community libfprint TOD plugin for the Dell/Broadcom ControlVault 3 reader (0a5c:5843).
+# Offered, never installed automatically: it is an independent reverse-engineered driver.
+pkgname=enzimos-driver-cv3-tod
+pkgver=0.1.0
+pkgrel=1
+_commit=3a4acc449bcffbd18a254a199cf9787e178a61ac
+pkgdesc='Community driver for the Dell/Broadcom ControlVault 3 fingerprint reader'
+arch=(x86_64)
+url=https://github.com/enz1m/cv3-tod
+license=(MIT)
+depends=(libfprint-tod fprintd glib2 libgusb gcc-libs glibc)
+makedepends=(git rust pkgconf)
+# The plugin binds libfprint's versioned TOD symbols; link-time optimisation would drop them.
+options=(!lto)
+source=("cv3-tod::git+https://github.com/enz1m/cv3-tod.git#commit=$_commit")
+sha256sums=('SKIP')
+
+prepare() {
+  cd cv3-tod
+  export CARGO_HOME="$srcdir/cargo-home"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd cv3-tod
+  export CARGO_HOME="$srcdir/cargo-home"
+  cargo build --frozen --release -p cv3-tod
+}
+
+check() {
+  cd cv3-tod
+  export CARGO_HOME="$srcdir/cargo-home"
+  cargo test --frozen --workspace
+  ./scripts/check-tod-link.sh target/release/libcv3_tod.so
+  ./scripts/check-tod-class.sh target/release/libcv3_tod.so
+}
+
+package() {
+  cd cv3-tod
+  install -Dm644 target/release/libcv3_tod.so \
+    "$pkgdir/usr/lib/libfprint-2/tod-1/libfprint-2-tod-1-cv3.so"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+}
