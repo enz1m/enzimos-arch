@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MIT
+# Howdy Next built for enzimOS: the face models are bundled and pinned, nothing
+# downloads at runtime, and the polkit agent helper keeps its sandbox.
+pkgname=enzimos-face-unlock
+_upstream=howdy-next
+pkgver=3.5.0
+pkgrel=1
+pkgdesc='Face unlock with an infrared camera (Howdy Next)'
+arch=(x86_64)
+url=https://github.com/nathawatc/howdy-next
+license=(GPL-3.0-or-later MIT Apache-2.0)
+depends=(curl gcc-libs glibc libevdev libinih openssl opencv pam yyjson)
+# Some test programs link OpenCV's highgui, which needs Qt; the installed programs do not.
+makedepends=(cmake gettext qt6-base)
+provides=(howdy)
+conflicts=(howdy howdy-next howdy-next-git)
+backup=(etc/howdy/config.ini)
+_yunet=face_detection_yunet_2026may.onnx
+_sface=face_recognition_sface_2021dec_int8.onnx
+source=("$_upstream-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+        "$_yunet::https://github.com/opencv/opencv_zoo/raw/26cc381e4d2594bb9f47a26eb8fd96c94a13660d/models/face_detection_yunet/$_yunet"
+        "$_sface::https://github.com/opencv/opencv_zoo/raw/088c3571ec70df15100a5e4c26894d95951e92e9/models/face_recognition_sface/$_sface"
+        no-preview-window.patch)
+# The model digests are the ones Howdy Next pins in opencv_model_manifest.hpp.
+sha256sums=('SKIP'
+            'ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0'
+            '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a'
+            'SKIP')
+b2sums=('ba495a7b14d3a0f6101e9b1e8ef32d05e325840a983c3adf402af9aefc3abd6fc2c62a20d6e1b815443b2c34aca9869c1e6e8a82bb893a71fd35ec7d2eec9559'
+        'SKIP'
+        'SKIP'
+        'SKIP')
+
+prepare() {
+    # `howdy test` draws its preview with OpenCV's highgui, which links Qt; Settings has its
+    # own preview, so this build drops the window and with it Qt.
+    patch -d "$_upstream-$pkgver" -p1 < no-preview-window.patch
+}
+
+build() {
+    cmake -S "$_upstream-$pkgver" -B build \
+        -DCMAKE_BUILD_TYPE=None \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_INSTALL_LIBEXECDIR=lib \
+        -DHOWDY_LICENSES_INSTALL_DIR="share/licenses/$pkgname"
+    cmake --build build
+}
+
+check() {
+    ctest --test-dir build --output-on-failure
+    if readelf -d build/howdy/howdy | grep -q 'NEEDED.*highgui'; then
+        echo "howdy still links highgui" >&2
+        return 1
+    fi
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    rm -f "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 -t "$pkgdir/usr/share/howdy/models" "$_yunet" "$_sface"
+    # enzimOS settings: one short attempt, never over SSH or with the lid closed, and no
+    # confirmation text, since the lock screen and greeter draw their own status. The
+    # camera is chosen by enzimOS, which only accepts an infrared node.
+    local config="$pkgdir/etc/howdy/config.ini"
+    set_key() {
+        grep -Eq "^[#;]? *$1 *=" "$config" || { echo "missing $1" >&2; return 1; }
+        sed -Ei "s|^[#;]? *$1 *=.*|$1 = $2|" "$config"
+    }
+    set_key timeout 4
+    set_key abort_if_ssh true
+    set_key abort_if_lid_closed true
+    set_key no_confirmation true
+    set_key detection_notice false
+}

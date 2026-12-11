@@ -1,0 +1,72 @@
+--- a/howdy/src/cli/test/preview_renderer.cpp
++++ b/howdy/src/cli/test/preview_renderer.cpp
+@@ -11,6 +11,7 @@
+ #include <exception>
+ #include <format>
+ #include <optional>
++#include <stdexcept>
+ #include <string>
+ #include <utility>
+ #include <vector>
+@@ -18,15 +19,8 @@
+ #include <opencv2/core.hpp>
+ #include <opencv2/core/mat.hpp>
+ #include <opencv2/core/types.hpp>
+-#include <opencv2/highgui.hpp>
+ #include <opencv2/imgproc.hpp>
+ 
+-namespace {
+-
+-	constexpr auto kWindowName = "Howdy Test";
+-
+-}  // namespace
+-
+ namespace howdy::native::test_cli_internal {
+ 
+ 	TestPreviewRenderer::TestPreviewRenderer(howdy::native::VideoConfig                    config,
+@@ -47,8 +41,8 @@
+ 			if (dependencies_.initialize != nullptr) {
+ 				dependencies_.initialize({.context = dependencies_.context, .renderer = this});
+ 			} else {
+-				cv::namedWindow(kWindowName);
+-				cv::setMouseCallback(kWindowName, MouseCallback, this);
++				// Built without OpenCV's highgui, which would pull Qt into every install.
++				throw std::runtime_error("this build of howdy has no preview window");
+ 			}
+ 		} catch (...) {
+ 			try {
+@@ -81,15 +75,11 @@
+ 		attempt_cleanup(callback_cleanup_pending_, [this] -> void {
+ 			if (dependencies_.clear_callback != nullptr) {
+ 				dependencies_.clear_callback(dependencies_.context);
+-			} else {
+-				cv::setMouseCallback(kWindowName, nullptr, nullptr);
+ 			}
+ 		});
+ 		attempt_cleanup(window_cleanup_pending_, [this] -> void {
+ 			if (dependencies_.destroy_window != nullptr) {
+ 				dependencies_.destroy_window(dependencies_.context);
+-			} else {
+-				cv::destroyWindow(kWindowName);
+ 			}
+ 		});
+ 		initialized_ = callback_cleanup_pending_ || window_cleanup_pending_;
+@@ -181,8 +171,7 @@
+ 		cv::Mat display_frame;
+ 		cv::cvtColor(gray_frame, display_frame, cv::COLOR_GRAY2BGR);
+ 		cv::addWeighted(overlay, 0.65, display_frame, 0.35, 0, display_frame);
+-		cv::imshow(kWindowName, display_frame);
+-		return cv::waitKey(1) == -1;
++		return false;
+ 	}
+ 
+ 	auto TestPreviewRenderer::SlowMode() const -> bool {
+@@ -226,7 +215,7 @@
+ 	                                        [[maybe_unused]] int y, [[maybe_unused]] int flags,
+ 	                                        void *userdata) {
+ 		auto *renderer = static_cast<TestPreviewRenderer *>(userdata);
+-		if (renderer != nullptr && event == cv::EVENT_LBUTTONDOWN) {
++		if (renderer != nullptr && event == 1 /* cv::EVENT_LBUTTONDOWN */) {
+ 			renderer->slow_mode_ = !renderer->slow_mode_;
+ 		}
+ 	}

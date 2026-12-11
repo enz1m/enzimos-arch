@@ -46,7 +46,7 @@ updates and plain `pacman -Syu`. Retry signs the rebuilt module the same way.
 | Broadcom STA Wi-Fi | `broadcom-wl` if Arch publishes it for every installed kernel, else `broadcom-wl-dkms` | Arch | offered, unless another kernel driver already gives the chip a Wi-Fi interface | proprietary | Arch has `broadcom-wl-dkms` in `extra`; it no longer publishes a prebuilt `broadcom-wl`. |
 | Surface touch and pen | `enzimos-ipts-dkms` (`packaging/ipts-dkms`) | ours, DKMS | automatic | free | Arch has no IPTS package; the source comes from the Linux Surface kernel patches. |
 | Broadcom ControlVault 3 fingerprint | `enzimos-driver-cv3-tod` (`packaging/drivers/cv3-tod`) | ours | offered | community | Arch's `libfprint` has no TOD loader and no CV3 driver. |
-| Face unlock (infrared camera) | `enzimos-face-unlock` | ours | offered | community | Howdy is not in the Arch repositories. |
+| Face unlock (infrared camera) | `enzimos-face-unlock` (`packaging/drivers/face-unlock`) | ours | offered | community | Howdy is not in the Arch repositories (only the AUR). |
 
 Community fingerprint drivers are libfprint TOD plugins. They depend on
 `libfprint-tod-enzimos` (`packaging/libfprint-tod`): Arch's libfprint release
@@ -57,9 +57,16 @@ removes it as an unneeded dependency, and fprintd uses Arch's library again.
 Rebuild it for every Arch `libfprint` release; the Arch testing watch reports
 when the two differ.
 
-The face unlock package comes from its own task. Their rows appear in
-Settings as soon as `enzimos-os` publishes those package names; until then the
-catalog entries stay hidden.
+Face unlock is Howdy Next built from source with its two face models bundled
+and pinned by digest, so nothing downloads at runtime. Qt is needed only to link
+the test programs; the polkit agent helper keeps its sandbox. The package ships
+the engine only: the desktop runtime carries the integration (Settings, the lock
+screen and greeter PAM services, the authorized helper), which stays inert until
+the engine is installed. Cameras are queried for the GREY format only while the
+package is installed or published, and only USB video class nodes are opened.
+
+Catalog rows appear in Settings as soon as `enzimos-os` publishes the package
+names; until then the entries stay hidden.
 
 ## Catalog entry format
 
