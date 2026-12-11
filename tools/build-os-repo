@@ -58,9 +58,10 @@ SYSTEM = {
     # its pacman stays selected; every snapshot must carry it.
     'pacman',
 }
-# Hardware drivers are optional: a snapshot may carry them without requiring them.
+# Hardware drivers are optional: a snapshot may carry them without requiring them. The
+# TOD libfprint serves only community fingerprint drivers.
 DRIVERS = {'enzimos-ipts-dkms', 'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod',
-           'enzimos-face-unlock'}
+           'enzimos-face-unlock', 'libfprint'}
 REQUIRED = SYSTEM - {'enzimos-xdg-desktop-portal-hyprland'} - DRIVERS
 ADD_ONS = {
     'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store', 'enzimos-task-manager',
