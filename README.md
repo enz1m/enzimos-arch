@@ -5,6 +5,11 @@ your current login manager alongside your usual desktop. Pacman continues to
 manage system updates. Each signed repository build must match the library
 versions available on its target distribution.
 
+<p align="center">
+  <a href="docs/screenshots/desktop.webp"><img src="docs/screenshots/desktop.webp" width="800" alt="The enzUI desktop session in Frame mode with Files and Text open"></a>
+  <br><sub>The enzUI desktop session</sub>
+</p>
+
 ## Use
 
 A fresh install uses the signed repository at `packages.enzim.dev` and verifies
