@@ -1,8 +1,8 @@
 {
   "enzimos-files": {
     "repo": "files",
-    "commit": "4e4de0c0ade5ae58557e54f87801406f9a783e94",
-    "version": "0.1.26",
+    "commit": "27eeb0b9bd347a6d663fe9592b66a0a312c9ac71",
+    "version": "0.1.27",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -36,8 +36,8 @@
   },
   "enzimos-music": {
     "repo": "music",
-    "commit": "687137326304f4e51be4c283d649eeb0eb775370",
-    "version": "0.2.11",
+    "commit": "8e8acc03b8f028a1397784be4832e3649e74eb0a",
+    "version": "0.2.12",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -50,8 +50,8 @@
   },
   "enzimos-photos": {
     "repo": "photos",
-    "commit": "396134e105c1c9319aaaad1f0b1b6e8e3eedc3f5",
-    "version": "0.1.20",
+    "commit": "18d344ebebbdce02a84a28199285654a5b65ba52",
+    "version": "0.1.21",
     "release": 1,
     "rust": "1.99.1"
   },
