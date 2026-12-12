@@ -34,7 +34,14 @@ case "$request" in
         "$(printf '%064d' 7)" "$signed" ;;
 esac
 EOF
-printf '#!/bin/sh\necho "u 0"\n' > "$work/bin/busctl"
+cat > "$work/bin/busctl" <<'EOF'
+#!/bin/sh
+if [ -n "${SWITCH_AFTER:-}" ] && grep -q -- "$SWITCH_AFTER" "$CALLS"; then
+    echo "u 3"
+else
+    echo "u ${METERED:-4}"
+fi
+EOF
 chmod +x "$work/bin"/*
 export PATH="$work/bin:$PATH" CALLS=$log HOME=$work/home XDG_DATA_HOME=$work/data
 printf 'NAME="enzimOS"\nID=enzimos\n' > "$work/enzimos-release"
@@ -55,6 +62,18 @@ grep -qx 'flatpak update --user --noninteractive runtime/org.example.Platform/x8
 ! grep -q 'parked' "$log" || fail "a disabled remote was listed"
 [[ $(grep -c '^flatpak update' "$log") == 1 ]] || fail "flatpak updated more than runtimes"
 echo "ok only reviewed updates without new access are applied"
+
+for state in 1 3 0; do
+    METERED=$state run user
+    [[ ! -s $log ]] || fail "downloads started without an unmetered connection"
+done
+SWITCH_AFTER=update.review run user
+grep -q update.review "$log" || fail "missing initial review"
+! grep -Eq 'update.confirm|flatpak update' "$log" || fail "download after switching to metered"
+SWITCH_AFTER=--runtime run user
+grep -q update.confirm "$log" || fail "missing initial app update"
+! grep -q 'flatpak update' "$log" || fail "runtime downloaded after switching to metered"
+echo "ok a metered connection defers both apps and runtimes"
 
 mkfifo "$setting"
 run user
