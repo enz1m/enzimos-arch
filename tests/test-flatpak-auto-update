@@ -13,7 +13,7 @@ cat > "$work/bin/flatpak" <<'EOF'
 echo "flatpak $*" >> "$CALLS"
 case "$*" in
     remotes*) printf 'fixture\t\nparked\tdisabled\n' ;;
-    *"--app --columns=application fixture") printf 'org.example.Signed\norg.example.MoreAccess\norg.example.Unsigned\norg.example.Current\n' ;;
+    *"--app --columns=application fixture") printf 'org.example.Signed\norg.example.MoreAccess\norg.example.Unsigned\norg.example.Current\norg.example.NoToken\norg.example.NoPlan\n' ;;
     *"--runtime --columns=ref fixture") printf 'runtime/org.example.Platform/x86_64/1\n' ;;
 esac
 EOF
@@ -22,16 +22,19 @@ cat > "$work/bin/enzimos-app-permissions" <<'EOF'
 request=$(cat)
 echo "worker $request" >> "$CALLS"
 signed=true more=false current=false
+token=$(printf '%064d' 7)
 case "$request" in
+    *org.example.NoToken*) token= ;;
+    *org.example.NoPlan*) echo '{"ok":true,"result":{"status":"review-required"}}'; exit ;;
     *org.example.MoreAccess*) more=true ;;
     *org.example.Unsigned*) signed=false ;;
     *org.example.Current*) current=true ;;
 esac
 case "$request" in
     *update.confirm*) echo '{"ok":true,"result":{"status":"updated"}}' ;;
-    *) printf '{"ok":true,"result":{"no_update":%s,"requires_consent":%s,"permission_additions":%s,"review_token":"%s","remote":{"gpg_verify":true},"operations":[{"remote_identity":{"gpg_verify":%s}}]}}\n' \
+    *) printf '{"ok":true,"result":{"status":"review-required","plan":{"action":"update","no_update":%s,"requires_consent":%s,"permission_additions":%s,"review_token":"%s","remote":{"gpg_verify":true},"operations":[{"remote_identity":{"gpg_verify":%s}}]}}}\n' \
         "$current" "$more" "$([ "$more" = true ] && echo '[{"key":"devices"}]' || echo '[]')" \
-        "$(printf '%064d' 7)" "$signed" ;;
+        "$token" "$signed" ;;
 esac
 EOF
 cat > "$work/bin/busctl" <<'EOF'
@@ -54,9 +57,14 @@ fail() { echo "FAIL: $*"; cat "$log"; exit 1; }
 run() { : > "$log"; timeout 10 sh "$updater" "$@" > "$work/out" 2>&1 || fail "updater exited $? ($(cat "$work/out"))"; }
 
 run user
-grep -q 'update.confirm.*org.example.Signed' "$log" || fail "signed update not applied"
-! grep -q 'update.confirm.*org.example.\(MoreAccess\|Unsigned\|Current\)' "$log" ||
-    fail "an update needing review was applied"
+[[ $(grep -c 'update.confirm' "$log") == 1 ]] || fail "expected exactly one confirmation"
+grep -q "update.confirm.*org.example.Signed.*\"review_token\":\"$(printf '%064d' 7)\"" "$log" ||
+    fail "confirmation did not use the reviewed plan token"
+grep -qx 'org.example.Current: update needs review in Store' "$work/out" && fail "current app was held for review"
+for app in MoreAccess Unsigned NoToken NoPlan; do
+    grep -qx "org.example.$app: update needs review in Store" "$work/out" ||
+        fail "$app was not held for review"
+done
 grep -qx 'flatpak update --user --noninteractive runtime/org.example.Platform/x86_64/1' "$log" ||
     fail "runtime update not applied by ref"
 ! grep -q 'parked' "$log" || fail "a disabled remote was listed"

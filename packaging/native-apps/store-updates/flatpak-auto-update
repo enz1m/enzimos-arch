@@ -87,14 +87,18 @@ permissions() {
         enzimos-app-permissions
 }
 verdict() {
-    jq -r 'if .ok != true then "held"
-        elif .result.no_update == true then "current"
-        elif .result.requires_consent == false
-            and .result.permission_additions == []
-            and .result.remote.gpg_verify == true
-            and (.result.operations | length) > 0
-            and all(.result.operations[]; .remote_identity.gpg_verify == true)
-        then "unattended" else "held" end' 2>/dev/null || echo held
+    jq -r 'if .ok != true or .result.status != "review-required" then "held"
+        elif .result.plan.no_update == true then "current"
+        elif .result.plan | (
+            .action == "update"
+            and .no_update == false
+            and (.review_token | type == "string" and length > 0)
+            and .requires_consent == false
+            and .permission_additions == []
+            and .remote.gpg_verify == true
+            and (.operations | length) > 0
+            and all(.operations[]; .remote_identity.gpg_verify == true)
+        ) then "unattended" else "held" end' 2>/dev/null || echo held
 }
 remotes=$(flatpak remotes "--$scope" --columns=name,options)
 remotes=$(printf '%s\n' "$remotes" | awk -F'\t' '$2 !~ /(^|,)disabled(,|$)/ {print $1}')
@@ -110,7 +114,7 @@ for remote in $remotes; do
         case "$(printf '%s\n' "$review" | verdict)" in
             current) ;;
             unattended)
-                token=$(printf '%s\n' "$review" | jq -r '.result.review_token')
+                token=$(printf '%s\n' "$review" | jq -r '.result.plan.review_token')
                 check_metering
                 if permissions update.confirm "$app" "$remote" "$token" |
                     jq -e '.ok == true and .result.status == "updated"' >/dev/null 2>&1; then
