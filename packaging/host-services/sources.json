@@ -1,8 +1,8 @@
 {
   "enzimos-agent-harness": {
-    "commit": "0ed09d42e4bf7bf90ee6e4b992e50ce0c0ba4c9e",
+    "commit": "4138827580ccd2814be12926a77099c6ac316462",
     "version": "0.2.0",
-    "release": 8,
+    "release": 9,
     "rust": "1.95.0"
   },
   "enzimos-app-permissions": {
