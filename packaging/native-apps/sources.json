@@ -15,9 +15,9 @@
   },
   "enzimos-store": {
     "repo": "store",
-    "commit": "6a220eb4ed34e61cf4c9be8e54fb17044a91192d",
+    "commit": "c23079ffa947ed21e3af0aea6214e6bd074fb6cc",
     "version": "0.1.24",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzimos-text": {
@@ -43,8 +43,8 @@
   },
   "enzimos-mail": {
     "repo": "mail",
-    "commit": "73a04ea7897055fd35504e3d24efbe15fad3fbcb",
-    "version": "0.1.20",
+    "commit": "3da3c5570d56ec4e57d2d543c65760ce29c0addd",
+    "version": "0.1.21",
     "release": 1,
     "rust": "1.99.1"
   },
