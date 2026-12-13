@@ -1,8 +1,8 @@
 {
   "enzimos-files": {
     "repo": "files",
-    "commit": "27eeb0b9bd347a6d663fe9592b66a0a312c9ac71",
-    "version": "0.1.27",
+    "commit": "2d4fd128468bfc4821be5b7a331ee60369ae6a26",
+    "version": "0.1.28",
     "release": 1,
     "rust": "1.99.1"
   },
