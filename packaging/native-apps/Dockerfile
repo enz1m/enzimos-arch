@@ -6,5 +6,6 @@ COPY tools/package_elf_deps.py /recipes/
 RUN /recipes/build install-deps "$NATIVE_APP" && useradd --create-home --uid 20000 builder
 USER builder
 WORKDIR /home/builder
-RUN /recipes/build prepare "$NATIVE_APP"
+ARG DEFER_FETCH=0
+RUN DEFER_FETCH="$DEFER_FETCH" /recipes/build prepare "$NATIVE_APP"
 ENTRYPOINT ["/recipes/build","package"]

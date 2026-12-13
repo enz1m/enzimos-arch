@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -41,11 +41,35 @@ jobs:
           repo=$(jq -er --arg app "$APP" '.[$app].repo' packaging/native-apps/sources.json)
           gh api "repos/enz1m/$repo/commits/$commit" | jq -e '.commit.verification.verified'
       - name: Prepare the pinned Arch build environment
+        id: image
         env:
           APP: ${{ matrix.app }}
         run: |
-          docker build --pull --build-arg "APP=$APP" \
+          docker build --pull --build-arg "APP=$APP" --build-arg DEFER_FETCH=1 \
             -f packaging/native-apps/Dockerfile --tag "native-builder:$APP" .
+          # Rebuild native dependencies after an image or toolchain change.
+          env_hash=$(docker run --rm --network none --entrypoint pacman "native-builder:$APP" -Q | sha256sum | cut -d' ' -f1)
+          toolchain=$(jq -er --arg app "$APP" '.[$app].rust' packaging/native-apps/sources.json)
+          revision=$(jq -er --arg app "$APP" '.[$app].commit' packaging/native-apps/sources.json)
+          echo "scope=native-v1-$APP-$toolchain-$env_hash" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Restore per-app Cargo downloads and release objects
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/native-cargo
+          key: ${{ steps.image.outputs.scope }}-${{ steps.image.outputs.revision }}
+          restore-keys: |
+            ${{ steps.image.outputs.scope }}-
+      - name: Fetch locked dependencies
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          cache="$RUNNER_TEMP/native-cargo"
+          mkdir -p "$cache"
+          sudo chown -R 20000:20000 "$cache"
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+            --mount "type=bind,source=$cache,target=/cache" -e CARGO_HOME=/cache/home \
+            --entrypoint /recipes/build "native-builder:$APP" fetch
       - name: Test and build offline
         env:
           APP: ${{ matrix.app }}
@@ -62,7 +86,10 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges "${sandbox_options[@]}" \
+            --mount "type=bind,source=$RUNNER_TEMP/native-cargo,target=/cache" \
+            -e CARGO_HOME=/cache/home -e CARGO_TARGET_DIR=/cache/target \
             --mount "type=bind,source=$output,target=/output" "native-builder:$APP"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/native-cargo"
       - name: Upload the package and build receipt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
