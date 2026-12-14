@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Catch up on system and app updates after installation
+ConditionPathIsMountPoint=/var/lib/enzimos-control
+ConditionPathExists=!/var/lib/enzimos-first-login-updates/complete
+
+[Service]
+Type=exec
+StateDirectory=enzimos-first-login-updates
+StateDirectoryMode=0700
+ExecStart=/usr/lib/enzimos-store/first-login-updates
+Restart=on-failure
+RestartSec=1min
+RestartSteps=4
+RestartMaxDelaySec=15min
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

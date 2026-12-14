@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+UPDATER = Path(__file__).resolve().parents[1] / 'packaging/native-apps/store-updates/first-login-updates'
+
+
+class FirstLogin(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for name, body in {
+            'loginctl': 'echo "100 root"; echo "1000 user"',
+            'systemctl': '''
+case "$*" in
+    *is-active*) test "$2" = -M && test "$3" = 1000@ && test "$SESSION" = ready ;;
+    *) echo "$*" >> calls; test "$*" != "$FAIL" ;;
+esac''',
+            'busctl': 'echo "u $COST"',
+            'nmcli': 'echo "$NETWORK"',
+            'sleep': 'if [ "$1" = 30 ]; then exit 75; fi; /usr/bin/sleep 0.02',
+            'systemd-run': 'echo notify >> calls',
+            'gate': """echo gate >> calls
+test "$FAIL" != gate || exit 1
+echo '{"status":"available"}'""",
+            'flock': 'test "$LOCK" = free',
+        }.items():
+            script = self.root / name
+            script.write_text('#!/bin/sh\n' + body + '\n')
+            script.chmod(0o755)
+        (self.root / 'operation.lock').touch()
+        (self.root / 'live-update-mode').touch()
+        self.script = UPDATER.read_text().replace('/run/enzimos/operation.lock', 'operation.lock')
+
+        self.script = self.script.replace('/var/lib/enzimos-control/live-update-mode', 'live-update-mode')
+        self.script = self.script.replace('/usr/lib/enzimos-native/enzimos-live-gate', 'gate')
+
+    def attempt(self, **changes):
+        env = dict(os.environ, PATH=f'{self.root}:' + os.environ['PATH'],
+                   STATE_DIRECTORY=str(self.root), NETWORK='connected', COST='4',
+                   SESSION='ready', LOCK='free', FAIL='')
+        env.update(changes)
+        return subprocess.run(['bash', '-c', self.script], env=env, timeout=5).returncode
+
+    def test_defers_until_ready(self):
+        for state in [dict(SESSION='starting'), dict(NETWORK='disconnected'),
+                      dict(COST='0'), dict(COST='1'), dict(COST='3'), dict(LOCK='busy')]:
+            with self.subTest(state=state):
+                self.assertEqual(self.attempt(**state), 75)
+                self.assertFalse((self.root / 'calls').exists())
+                self.assertFalse((self.root / 'complete').exists())
+
+    def test_app_updates_can_finish_before_adoption(self):
+        (self.root / 'live-update-mode').unlink()
+        self.assertEqual(self.attempt(), 1)
+        self.assertTrue((self.root / 'apps').exists())
+        self.assertTrue((self.root / 'user').exists())
+        self.assertFalse((self.root / 'system').exists())
+        self.assertFalse((self.root / 'complete').exists())
+
+    def test_retries_only_unsuccessful_services(self):
+        refresh = 'gate'
+        self.assertEqual(self.attempt(FAIL=refresh), 1)
+        self.assertFalse((self.root / 'complete').exists())
+        self.assertEqual(self.attempt(COST='2'), 0)
+        self.assertTrue((self.root / 'complete').exists())
+        self.assertCountEqual((self.root / 'calls').read_text().splitlines(), [
+            refresh, refresh, 'notify', 'start enzimos-flatpak-update.service',
+            '--user -M 1000@ start enzimos-flatpak-update-user.service'])
+
+
+if __name__ == '__main__':
+    unittest.main()

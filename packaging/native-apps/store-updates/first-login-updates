@@ -1,0 +1,79 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+cd "${STATE_DIRECTORY:?}" || exit 1
+export LC_ALL=C
+
+desktop() {
+    local uid
+    while read -r uid _; do
+        [[ $uid =~ ^[0-9]+$ && $uid -ge 1000 && $uid -lt 60000 ]] || continue
+        if timeout 5 systemctl --user -M "$uid@" is-active --quiet enzui-session-ready.target; then
+            echo "$uid"
+            return 0
+        fi
+    done < <(loginctl list-users --no-legend --no-pager)
+    return 1
+}
+
+unmetered() {
+    [[ $(nmcli -g STATE general) == connected ]] || return 1
+    case $(busctl --system get-property org.freedesktop.NetworkManager \
+        /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered) in
+        'u 2'|'u 4') ;;
+        *) return 1 ;;
+    esac
+}
+
+ready() {
+    unmetered || return 1
+    # Probe only. The refresh itself must acquire the operation lock.
+    [[ ! -e /run/enzimos/operation.lock ]] || flock -n /run/enzimos/operation.lock true
+}
+
+# Waiting here leaves the login and recovery transactions independent.
+until uid=$(desktop) && ready; do sleep 30; done
+update_apps() {
+    local marker=$1
+    shift
+    [[ -e $marker ]] && return 0
+    systemctl "$@" && touch "$marker"
+}
+check_system() {
+    [[ -e system ]] && return 0
+    # Settings switches to the live review after recovery publication and adoption.
+    until [[ -e /var/lib/enzimos-control/live-update-mode ]] && uid=$(desktop) && ready; do sleep 30; done
+    /usr/lib/enzimos-native/enzimos-live-gate check > review.tmp &
+    local check=$!
+    while kill -0 "$check" 2>/dev/null; do
+        sleep 5
+        if ! unmetered; then
+            kill "$check" 2>/dev/null || true
+            wait "$check" || true
+            return 1
+        fi
+    done
+    wait "$check" || return 1
+    local status
+    status=$(jq -er .status review.tmp) || return 1
+    echo "System update review: $status"
+    rm -f review.tmp
+    case $status in
+        available)
+            systemd-run --user -M "$uid@" --collect --quiet /usr/bin/notify-send \
+                'System updates available' 'Review the downloaded updates in Settings.' || true ;;
+        up-to-date) ;;
+        *) return 1 ;;
+    esac
+    touch system
+}
+check_system &
+refresh=$!
+update_apps apps start enzimos-flatpak-update.service &
+apps=$!
+update_apps user --user -M "$uid@" start enzimos-flatpak-update-user.service &
+user=$!
+status=0
+for job in "$refresh" "$apps" "$user"; do wait "$job" || status=1; done
+if (( status == 0 )); then touch complete; fi
+exit "$status"

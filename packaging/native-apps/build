@@ -132,6 +132,10 @@ case "$app" in
     enzimos-store)
         updater="$recipe_dir/store-updates"
         copy "$updater/flatpak-auto-update" usr/lib/enzimos-store/flatpak-auto-update 0755
+        copy "$updater/first-login-updates" usr/lib/enzimos-store/first-login-updates 0755
+        copy "$updater/enzimos-first-login-updates.service" usr/lib/systemd/system/enzimos-first-login-updates.service 0644
+        mkdir -p "$payload/usr/lib/systemd/system/multi-user.target.wants"
+        ln -s ../enzimos-first-login-updates.service "$payload/usr/lib/systemd/system/multi-user.target.wants/"
         for kind in system user; do
             unit=enzimos-flatpak-update
             if [[ $kind == user ]]; then unit+=-user; fi

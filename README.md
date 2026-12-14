@@ -205,6 +205,7 @@ tests/test-display-manager
 tests/test-safeguards
 tests/test-added-dependencies
 tests/test-flatpak-auto-update
+tests/test-first-login-updates
 tests/test-mimeapps
 tests/test-generic-mimeapps
 tests/test-check-arch-testing
