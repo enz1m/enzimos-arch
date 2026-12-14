@@ -5,9 +5,9 @@
   "enzimos-streaming-speech": {
     "recipe": "streaming-speech",
     "repo": "enzimos-inference-service",
-    "commit": "8e5473d5a1df3bfed01c6cb7e0026b2bafee4aed",
+    "commit": "a0b2220a46e233825e16f69a16134f105736fa5e",
     "version": "0.1.0",
-    "release": 6
+    "release": 8
   },
   "enzimos-whisper-cpu": {"recipe": "whisper-cpu", "version": "0.1.0", "release": 3}
 }
