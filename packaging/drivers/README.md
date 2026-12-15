@@ -44,9 +44,9 @@ updates and plain `pacman -Syu`. Retry signs the rebuilt module the same way.
 | --- | --- | --- | --- | --- | --- |
 | Intel IPU6 / IPU7 camera | `enzimos-driver-intel-camera` (this directory) | ours | automatic (IPU6), offered (IPU7) | free | Arch ships `libcamera`, `libcamera-ipa` and `pipewire-libcamera`; the package depends on them and adds the WirePlumber rule that hides the raw IPU nodes. |
 | Broadcom STA Wi-Fi | `broadcom-wl` if Arch publishes it for every installed kernel, else `broadcom-wl-dkms` | Arch | offered, unless another kernel driver already gives the chip a Wi-Fi interface | proprietary | Arch has `broadcom-wl-dkms` in `extra`; it no longer publishes a prebuilt `broadcom-wl`. |
-| Surface touch and pen | `enzimos-ipts-dkms` (`packaging/ipts-dkms`) | ours, DKMS | automatic | free | Arch has no IPTS package; the source comes from the Linux Surface kernel patches. |
+| Surface touch and pen | `enzimos-driver-ipts` (`packaging/ipts-dkms`) | ours, DKMS | automatic | free | Arch has no IPTS package; the source comes from the Linux Surface kernel patches. |
 | Broadcom ControlVault 3 fingerprint | `enzimos-driver-cv3-tod` (`packaging/drivers/cv3-tod`) | ours | offered | community | Arch's `libfprint` has no TOD loader and no CV3 driver. |
-| Face unlock (infrared camera) | `enzimos-face-unlock` (`packaging/drivers/face-unlock`) | ours | offered | community | Howdy is not in the Arch repositories (only the AUR). |
+| Face unlock (infrared camera) | `howdy-enzimos` (`packaging/drivers/face-unlock`) | ours | offered | community | Howdy is not in the Arch repositories (only the AUR). |
 
 Community fingerprint drivers are libfprint TOD plugins. They depend on
 `libfprint-tod-enzimos` (`packaging/libfprint-tod`): Arch's libfprint release
@@ -77,7 +77,7 @@ Driver {
     // Most preferred first. The last source names the driver in records and
     // requests, so it must work on every kernel (not Prebuilt).
     sources: &[Source::Package {
-        package: "enzimos-face-unlock",
+        package: "howdy-enzimos",
         repository: Repository::Enzimos,
     }],
     policy: Policy::Offered,       // Automatic only for Licence::Free

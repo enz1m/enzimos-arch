@@ -47,11 +47,11 @@ SYSTEM = {
     'enzimos-archive-keyring',
     'enzimos-native-runtime', 'enzimos-installer', 'enzimos-remote-access-runtime',
     'enzimos-updates-runtime', 'enzimos-recovery-tools',
-    'enzimos-keyring', 'enzimos-greetd', 'enzimos-xdg-desktop-portal-hyprland',
+    'oo7-enzimos', 'greetd-enzimos', 'enzimos-xdg-desktop-portal-hyprland',
     'enzimos-agent-harness', 'enzimos-developer-tools', 'enzimos-remote-access',
-    'enzimos-mount', 'enzimos-aft-mtp', 'enzimos-icon-theme', 'enzimos-dev-monitor', 'enzimos-ipts-dkms',
+    'enzimos-mount', 'android-file-transfer-enzimos', 'enzimos-icon-theme', 'enzimos-dev-monitor', 'enzimos-driver-ipts',
     'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod', 'libfprint-tod-enzimos',
-    'enzimos-face-unlock',
+    'howdy-enzimos',
     'enzimos-activity-service', 'enzimos-recovery-env',
     'enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx', 'enzimos-ai-gateway', 'enzimos-dictation', 'enzimos-llama-cpu',
     'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu', 'enzimos-ai-models', 'enzimos-streaming-speech',
@@ -61,8 +61,8 @@ SYSTEM = {
 }
 # Hardware drivers are optional: a snapshot may carry them without requiring them. The
 # TOD libfprint serves only community fingerprint drivers.
-DRIVERS = {'enzimos-ipts-dkms', 'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod',
-           'enzimos-face-unlock', 'libfprint-tod-enzimos'}
+DRIVERS = {'enzimos-driver-ipts', 'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod',
+           'howdy-enzimos', 'libfprint-tod-enzimos'}
 REQUIRED = SYSTEM - {'enzimos-xdg-desktop-portal-hyprland'} - DRIVERS
 ADD_ONS = {
     'enzim-files', 'enzim-text', 'enzim-terminal', 'enzim-store', 'enzim-task-manager',

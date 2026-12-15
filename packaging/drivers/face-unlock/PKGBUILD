@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Howdy Next built for enzimOS: the face models are bundled and pinned, nothing
 # downloads at runtime, and the polkit agent helper keeps its sandbox.
-pkgname=enzimos-face-unlock
+pkgname=howdy-enzimos
 _upstream=howdy-next
 pkgver=3.5.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Face unlock with an infrared camera (Howdy Next)'
 arch=(x86_64)
 url=https://github.com/nathawatc/howdy-next
@@ -13,7 +13,8 @@ depends=(curl gcc-libs glibc libevdev libinih openssl opencv pam yyjson)
 # Some test programs link OpenCV's highgui, which needs Qt; the installed programs do not.
 makedepends=(cmake gettext qt6-base)
 provides=(howdy)
-conflicts=(howdy howdy-next howdy-next-git)
+conflicts=(howdy howdy-next howdy-next-git enzimos-face-unlock)
+replaces=(enzimos-face-unlock)
 backup=(etc/howdy/config.ini)
 _yunet=face_detection_yunet_2026may.onnx
 _sface=face_recognition_sface_2021dec_int8.onnx
