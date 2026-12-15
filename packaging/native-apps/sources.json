@@ -1,71 +1,71 @@
 {
   "enzimos-files": {
     "repo": "files",
-    "commit": "2d4fd128468bfc4821be5b7a331ee60369ae6a26",
-    "version": "0.1.28",
+    "commit": "cb5d4153e17c9f6f72119e177b10c41016d0197e",
+    "version": "0.1.30",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-terminal": {
     "repo": "terminal",
-    "commit": "76fb8e204a930fcb440f69a9d07fe247e409744f",
-    "version": "0.1.16",
+    "commit": "2810ffd6baf191c50e93ed37cea7c90870072960",
+    "version": "0.1.17",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-store": {
     "repo": "store",
-    "commit": "c23079ffa947ed21e3af0aea6214e6bd074fb6cc",
-    "version": "0.1.24",
-    "release": 3,
+    "commit": "b4f9b2591b1194ebbf6132935da74f42aa9ca75e",
+    "version": "0.1.25",
+    "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-text": {
     "repo": "text",
-    "commit": "07304c052ea6370256944a0ff3462f887c96640c",
-    "version": "0.1.21",
+    "commit": "af20799804ee71f7fcfdbac63a1899b834aa041f",
+    "version": "0.1.22",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-task-manager": {
     "repo": "task-manager",
-    "commit": "c1365051a97d9fa808cc9ec54e362e0578ceb3d1",
-    "version": "0.1.16",
+    "commit": "fbc8a125d703d75c78f39963dd78b7229caf6d8c",
+    "version": "0.1.17",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-music": {
     "repo": "music",
-    "commit": "5e18408f4c80aa37db4bf7a98a8dd1f02f58b268",
-    "version": "0.2.13",
+    "commit": "53a7e11dfc624560220b071f577297ff93373792",
+    "version": "0.2.14",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-mail": {
     "repo": "mail",
-    "commit": "3da3c5570d56ec4e57d2d543c65760ce29c0addd",
-    "version": "0.1.21",
+    "commit": "5546029fcc17c8beb7df6e947a9e719a6d238ba2",
+    "version": "0.1.22",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-photos": {
     "repo": "photos",
-    "commit": "a744cb7fedead10626e314021c78387b731139b3",
-    "version": "0.1.23",
+    "commit": "c70410767112e1b4b4ed49fe599591f128fc40b6",
+    "version": "0.1.24",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-reader": {
     "repo": "reader",
-    "commit": "f635ecb0556fcea0b0bfd90f5ba7115577f98005",
-    "version": "0.1.16",
+    "commit": "5d1f7c053a2cff351c8f7f3b3aca24529d9f741f",
+    "version": "0.1.17",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzimos-calendar": {
     "repo": "calendar",
-    "commit": "3cd6be9d1c4269b81a636da778c37765d920abc4",
-    "version": "0.1.19",
+    "commit": "0ee40d41177e9d1e840a54c559b9e0637a5fbae8",
+    "version": "0.1.20",
     "release": 1,
     "rust": "1.99.1"
   }
