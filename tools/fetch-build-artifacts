@@ -22,8 +22,8 @@ COHORTS = {
     "native-apps": (
         "Build native desktop apps",
         "native-app-",
-        {"enzimos-calendar", "enzimos-files", "enzimos-mail", "enzimos-music", "enzimos-photos",
-         "enzimos-reader", "enzimos-store", "enzimos-task-manager", "enzimos-terminal", "enzimos-text"},
+        {"enzim-calendar", "enzim-files", "enzim-mail", "enzim-music", "enzim-photos",
+         "enzim-reader", "enzim-store", "enzim-task-manager", "enzim-terminal", "enzim-text"},
     ),
 }
 

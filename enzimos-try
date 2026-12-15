@@ -107,7 +107,7 @@ user_data_paths() {
         parent=$(realpath -m -- "$home/$relative") || continue
         [[ $parent == "$home/"* ]] || continue
         for entry in "$parent"/enzui "$parent"/enzui-?* "$parent"/enzimos "$parent"/enzimos-* \
-            "$parent"/enz-photos "$parent"/{files,store,text,task-manager,mail,music}-app; do
+            "$parent"/enzim-{photos,files,store,text,task-manager,mail,music}; do
             [[ -e $entry || -L $entry ]] && printf '%s\0' "$entry"
         done
     done
@@ -341,10 +341,10 @@ remove_repo() {
 duplicate_flatpaks() {
     local id scope
     local native_apps=("${NATIVE_APPS[@]}")
-    if [[ ${WITH_APPS:-0} == 1 ]] || pacman -Q enzimos-text >/dev/null 2>&1; then
+    if [[ ${WITH_APPS:-0} == 1 ]] || pacman -Q enzim-text >/dev/null 2>&1; then
         native_apps+=(dev.enzim.Text)
     fi
-    if [[ ${WITH_APPS:-0} == 1 ]] || pacman -Q enzimos-task-manager >/dev/null 2>&1; then
+    if [[ ${WITH_APPS:-0} == 1 ]] || pacman -Q enzim-task-manager >/dev/null 2>&1; then
         native_apps+=(dev.enzim.TaskManager)
     fi
     for id in "${native_apps[@]}"; do

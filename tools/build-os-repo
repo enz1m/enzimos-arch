@@ -65,9 +65,9 @@ DRIVERS = {'enzimos-ipts-dkms', 'enzimos-driver-intel-camera', 'enzimos-driver-c
            'enzimos-face-unlock', 'libfprint-tod-enzimos'}
 REQUIRED = SYSTEM - {'enzimos-xdg-desktop-portal-hyprland'} - DRIVERS
 ADD_ONS = {
-    'enzimos-files', 'enzimos-text', 'enzimos-terminal', 'enzimos-store', 'enzimos-task-manager',
+    'enzim-files', 'enzim-text', 'enzim-terminal', 'enzim-store', 'enzim-task-manager',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
-    'enzimos-calendar', 'enzimos-mail', 'enzimos-photos', 'enzimos-reader',
+    'enzim-calendar', 'enzim-mail', 'enzim-photos', 'enzim-reader',
     'enzimos-openvino', 'enzimos-openvino-gpu', 'enzimos-openvino-npu',
 }
 CUPS_PAIR = {'cups', 'libcups'}

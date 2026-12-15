@@ -31,7 +31,7 @@ FINGERPRINT = '66CEB56F3018F39D2491A3B24C558611AFC55399'
 # system itself (installer, recovery, update client, policies, greetd, portal
 # replacement) stays out.
 COMPONENTS = {
-    'enzimos-files', 'enzimos-text', 'enzimos-task-manager', 'enzimos-terminal', 'enzimos-store',
+    'enzim-files', 'enzim-text', 'enzim-task-manager', 'enzim-terminal', 'enzim-store',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center',
     'enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx', 'enzimos-ai-gateway', 'enzimos-agent-harness', 'enzimos-dictation',
     'enzimos-llama-cpu', 'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu',
@@ -42,7 +42,7 @@ COMPONENTS = {
 # or offering only the extra desktop session. Neither profile replaces services
 # belonging to another desktop (notably the system's credential provider).
 DESKTOP_COMPONENTS = {
-    'enzimos-files', 'enzimos-text', 'enzimos-task-manager', 'enzimos-terminal', 'enzimos-store',
+    'enzim-files', 'enzim-text', 'enzim-task-manager', 'enzim-terminal', 'enzim-store',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',
 }
 
@@ -60,7 +60,7 @@ def rows(value):
 META_PACKAGES = {'enzimos-desktop', 'enzimos-apps', 'enzimos-ai', 'enzimos-flatpak-remote',
                  'enzimos-host-updates'}
 OPTIONAL_COMPONENTS = {
-    'enzimos-calendar', 'enzimos-mail', 'enzimos-music', 'enzimos-photos', 'enzimos-reader',
+    'enzim-calendar', 'enzim-mail', 'enzim-music', 'enzim-photos', 'enzim-reader',
     'enzimos-openvino', 'enzimos-openvino-gpu', 'enzimos-openvino-npu',
 }
 

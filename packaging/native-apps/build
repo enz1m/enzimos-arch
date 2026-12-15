@@ -10,56 +10,56 @@ optional=()
 features=()
 test_args=()
 case "$app" in
-    enzimos-calendar)
-        binary=calendar-app entry=Calendar description='enzUI calendar'
+    enzim-calendar)
+        binary=enzim-calendar entry=Calendar description='enzUI calendar'
         build_dependencies+=(bubblewrap dbus)
         ;;
-    enzimos-files)
-        binary=files-app entry=Files description='enzUI file manager'
+    enzim-files)
+        binary=enzim-files entry=Files description='enzUI file manager'
         features=(--features center)
         dependencies+=(libarchive glib2 systemd-libs gstreamer gst-plugins-base-libs curl poppler-glib libheif)
         build_dependencies+=(libarchive systemd-libs gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good curl poppler-glib libheif)
         optional=('udisks2: mount disk images' 'yt-dlp: inspect media-service URLs' 'ffmpeg: merge media streams')
         ;;
-    enzimos-photos)
-        binary=enz-photos entry=Photos description='enzimOS photo library and editor'
+    enzim-photos)
+        binary=enzim-photos entry=Photos description='enzimOS photo library and editor'
         dependencies+=(glib2 gstreamer gst-plugins-base-libs curl libheif ffmpeg bubblewrap)
         build_dependencies+=(gstreamer gst-plugins-base-libs gst-plugins-good gst-libav curl libheif ffmpeg bubblewrap)
         optional=('gst-plugins-good: additional media container formats' 'gst-libav: additional video codecs')
         ;;
-    enzimos-reader)
-        binary=reader-app entry=Reader description='enzUI document reader'
+    enzim-reader)
+        binary=enzim-reader entry=Reader description='enzUI document reader'
         dependencies+=(glib2 poppler-glib cairo)
         build_dependencies+=(poppler-glib cairo)
         ;;
-    enzimos-mail)
-        binary=mail-app entry=Mail description='enzimOS email client'
+    enzim-mail)
+        binary=enzim-mail entry=Mail description='enzimOS email client'
         dependencies+=(curl openssl)
         build_dependencies+=(curl openssl adwaita-fonts)
         ;;
-    enzimos-music)
-        binary=music-app entry=Music description='enzUI music, podcast and internet radio player'
+    enzim-music)
+        binary=enzim-music entry=Music description='enzUI music, podcast and internet radio player'
         dependencies+=(glib2 gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good curl)
         build_dependencies+=(gstreamer gst-plugins-base-libs curl openssl)
         optional=('gst-libav: additional audio codecs' 'gst-plugins-bad: additional demuxers and decoders')
         test_args=(-- --test-threads=1)
         export ICED_TEST_BACKEND=software
         ;;
-    enzimos-terminal)
-        binary=terminal-emulator entry=Terminal description='enzUI terminal emulator'
+    enzim-terminal)
+        binary=enzim-terminal entry=Terminal description='enzUI terminal emulator'
         features=(--features center)
         dependencies+=(bash ncurses openssh)
         ;;
-    enzimos-store)
-        binary=store-app entry=Store description='enzUI application Store'
+    enzim-store)
+        binary=enzim-store entry=Store description='enzUI application Store'
         dependencies+=(enzimos-app-permissions flatpak curl jq)
         build_dependencies+=(flatpak curl)
         ;;
-    enzimos-text)
-        binary=text-app entry=Text description='enzUI text editor'
+    enzim-text)
+        binary=enzim-text entry=Text description='enzUI text editor'
         ;;
-    enzimos-task-manager)
-        binary=task-manager-app entry=TaskManager description='enzUI system monitor'
+    enzim-task-manager)
+        binary=enzim-task-manager entry=TaskManager description='enzUI system monitor'
         ;;
     *) echo 'Unknown native desktop app.' >&2; exit 1 ;;
 esac
@@ -107,7 +107,7 @@ export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-fuse-ld=mold"
 export SOURCE_DATE_EPOCH
 SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
 cargo build --release --locked --offline "${features[@]}" --bin "$binary"
-if [[ $app == enzimos-photos ]] && ! bwrap --unshare-all --ro-bind /usr /usr \
+if [[ $app == enzim-photos ]] && ! bwrap --unshare-all --ro-bind /usr /usr \
     --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc --dev /dev /usr/bin/true; then
     printf '%s\n' 'The build container cannot start the Photos media sandbox. Run the confined video comparison on an installed system.' >&2
     test_args=(-- --skip services::video::tests::video_gstreamer_still_matches_the_confined_decoder_frame)
@@ -121,18 +121,18 @@ mkdir -p "$payload" "$output"
 copy() { install -Dm "$3" -- "$1" "$payload/$2"; }
 executable="/usr/lib/enzui/apps/$binary"
 case "$app" in
-    enzimos-music|enzimos-store) executable="/usr/bin/$binary" ;;
+    enzim-music|enzim-store) executable="/usr/bin/$binary" ;;
 esac
 copy "$CARGO_TARGET_DIR/release/$binary" "${executable#/}" 0755
 case "$app" in
-    enzimos-terminal)
-        printf '#!/bin/sh\nexec /usr/lib/enzui/apps/terminal-emulator "$@"\n' > "$assembly/terminal-emulator"
-        copy "$assembly/terminal-emulator" usr/bin/terminal-emulator 0755
+    enzim-terminal)
+        printf '#!/bin/sh\nexec /usr/lib/enzui/apps/enzim-terminal "$@"\n' > "$assembly/enzim-terminal"
+        copy "$assembly/enzim-terminal" usr/bin/enzim-terminal 0755
         ;;
-    enzimos-store)
+    enzim-store)
         updater="$recipe_dir/store-updates"
-        copy "$updater/flatpak-auto-update" usr/lib/enzimos-store/flatpak-auto-update 0755
-        copy "$updater/first-login-updates" usr/lib/enzimos-store/first-login-updates 0755
+        copy "$updater/flatpak-auto-update" usr/lib/enzim-store/flatpak-auto-update 0755
+        copy "$updater/first-login-updates" usr/lib/enzim-store/first-login-updates 0755
         copy "$updater/enzimos-first-login-updates.service" usr/lib/systemd/system/enzimos-first-login-updates.service 0644
         mkdir -p "$payload/usr/lib/systemd/system/multi-user.target.wants"
         ln -s ../enzimos-first-login-updates.service "$payload/usr/lib/systemd/system/multi-user.target.wants/"
@@ -149,14 +149,14 @@ case "$app" in
         ;;
 esac
 id="dev.enzim.$entry"
-if [[ $app == enzimos-photos ]]; then
+if [[ $app == enzim-photos ]]; then
     copy "assets/$id-mime.xml" "usr/share/mime/packages/$id.xml" 0644
 fi
 sed -E "s@^(Exec|TryExec)=$binary( |$)@\1=$executable\2@" "assets/$id.desktop" > "$assembly/$id.desktop"
 desktop-file-validate "$assembly/$id.desktop"
 copy "$assembly/$id.desktop" "usr/share/applications/$id.desktop" 0644
 metainfo="assets/$id.metainfo.xml"
-if [[ $app == enzimos-calendar || $app == enzimos-music || $app == enzimos-photos || $app == enzimos-reader ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
+if [[ $app == enzim-calendar || $app == enzim-music || $app == enzim-photos || $app == enzim-reader ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
 copy "$metainfo" "usr/share/metainfo/$id.metainfo.xml" 0644
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644
 copy LICENSE "usr/share/licenses/$app/LICENSE" 0644
@@ -180,7 +180,7 @@ while IFS=$'\t' read -r dependency manifest; do
     if [[ $origin == enzim-iced.git ]]; then
         copy "$project/graphics/fonts/FiraSans-Regular.OFL.txt" "$notice_dir/FiraSans-OFL.txt" 0644
     fi
-    if [[ ( $app == enzimos-music || $app == enzimos-photos ) && $origin == enzui.git ]]; then
+    if [[ ( $app == enzim-music || $app == enzim-photos ) && $origin == enzui.git ]]; then
         copy "$project/vendor/gst-curl/LICENSE-MIT" "$notice_dir/gst-curl/LICENSE-MIT" 0644
         copy "$project/vendor/gst-curl/UPSTREAM.json" "$notice_dir/gst-curl/UPSTREAM.json" 0644
     fi
@@ -198,6 +198,8 @@ cd "$assembly"
     printf 'pkgname=%q\npkgver=%q\npkgrel=%q\npkgdesc=%q\nurl=%q\n' "$app" "$version" "$release" "$description" "$source_url"
     printf "arch=('x86_64')\nlicense=('MIT')\n"
     printf 'depends=('; printf ' %q' "${dependencies[@]}"; printf ' )\n'
+    # Lets existing installs move from the previous package name.
+    printf 'replaces=(%q)\nconflicts=(%q)\n' "enzimos-${app#enzim-}" "enzimos-${app#enzim-}"
     if (( ${#optional[@]} )); then
         printf 'optdepends=('; printf ' %q' "${optional[@]}"; printf ' )\n'
     fi

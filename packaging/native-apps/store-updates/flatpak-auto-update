@@ -12,7 +12,7 @@ case "$scope" in
     system|user) ;;
     *) echo "usage: $0 system|user" >&2; exit 2 ;;
 esac
-setting=store-app/automatic-updates
+setting=enzim-store/automatic-updates
 # The file belongs to an account, so read it as a regular file only and never
 # wait on it: a FIFO or a final symlink there is not a setting.
 choice() {
