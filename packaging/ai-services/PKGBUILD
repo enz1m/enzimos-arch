@@ -8,7 +8,7 @@ url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=a0e6d088de0a88753c3e4fa3e3ca04f30b0f99bf
+_commit=ab1430ec58a70db3328f63778fba56f842fb31b1
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
@@ -77,8 +77,8 @@ package_enzimos-ai-broker() {
     install -Dm644 deploy/enzimos-ai-broker.service "$units/enzimos-ai-broker.service"
     install -d "$units/enzui-session.target.wants"
     ln -s ../enzimos-ai-broker.service "$units/enzui-session.target.wants/enzimos-ai-broker.service"
-    install -Dm644 deploy/org.enzimos.AI1.service "$pkgdir/usr/share/dbus-1/services/org.enzimos.AI1.service"
-    install -Dm644 -t "$pkgdir/usr/share/dbus-1/interfaces" interfaces/org.enzimos.AI1{,.Control}.xml
+    install -Dm644 deploy/dev.enzim.AI1.service "$pkgdir/usr/share/dbus-1/services/dev.enzim.AI1.service"
+    install -Dm644 -t "$pkgdir/usr/share/dbus-1/interfaces" interfaces/dev.enzim.AI1{,.Control}.xml
     install -Dm644 interfaces/API.md "$pkgdir/usr/share/doc/$pkgname/API.md"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     _add_elf_dependencies

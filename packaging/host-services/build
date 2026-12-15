@@ -154,8 +154,8 @@ case "$service" in
         copy packaging/enzimos-background-trust.service usr/lib/systemd/system/enzimos-background-trust.service 0644
         copy packaging/20-enzimos-background.preset usr/lib/systemd/system-preset/20-enzimos-background.preset 0644
         copy packaging/systemd-user-sessions-background.conf usr/lib/systemd/system/systemd-user-sessions.service.d/20-enzimos-background-trust.conf 0644
-        copy packaging/org.enzimos.Background1.service usr/share/dbus-1/services/org.enzimos.Background1.service 0644
-        copy packaging/org.enzimos.Background1.json usr/share/enzui/lifecycle-callers/org.enzimos.Background1.json 0644
+        copy packaging/dev.enzim.Background1.service usr/share/dbus-1/services/dev.enzim.Background1.service 0644
+        copy packaging/dev.enzim.Background1.json usr/share/enzui/lifecycle-callers/dev.enzim.Background1.json 0644
         ;;
     enzimos-developer-tools)
         for binary in enzimos-developer-service enzimos-developer-worker; do
@@ -167,9 +167,9 @@ case "$service" in
         for unit in enzimos-developer.service enzimos-developer-job@.service; do
             copy "packaging/$unit" "usr/lib/systemd/system/$unit" 0644
         done
-        copy packaging/org.enzimos.Developer1.service usr/share/dbus-1/system-services/org.enzimos.Developer1.service 0644
-        copy packaging/org.enzimos.Developer1.conf usr/share/dbus-1/system.d/org.enzimos.Developer1.conf 0644
-        copy packaging/org.enzimos.Developer1.policy usr/share/polkit-1/actions/org.enzimos.Developer1.policy 0644
+        copy packaging/dev.enzim.Developer1.service usr/share/dbus-1/system-services/dev.enzim.Developer1.service 0644
+        copy packaging/dev.enzim.Developer1.conf usr/share/dbus-1/system.d/dev.enzim.Developer1.conf 0644
+        copy packaging/dev.enzim.Developer1.policy usr/share/polkit-1/actions/dev.enzim.Developer1.policy 0644
         copy packaging/pacman.conf usr/lib/enzimos-developer/pacman.conf 0644
         copy packaging/20-enzimos-developer.preset usr/lib/systemd/system-preset/20-enzimos-developer.preset 0644
         copy packaging/mise-config.toml etc/mise/config.toml 0644
@@ -231,9 +231,9 @@ case "$service" in
         for hook in packaging/*.hook; do
             copy "$hook" "usr/share/libalpm/hooks/${hook#packaging/}" 0644
         done
-        copy packaging/org.enzimos.Remote1.service usr/share/dbus-1/system-services/org.enzimos.Remote1.service 0644
-        copy packaging/org.enzimos.Remote1.conf usr/share/dbus-1/system.d/org.enzimos.Remote1.conf 0644
-        copy packaging/org.enzimos.Remote1.policy usr/share/polkit-1/actions/org.enzimos.Remote1.policy 0644
+        copy packaging/dev.enzim.Remote1.service usr/share/dbus-1/system-services/dev.enzim.Remote1.service 0644
+        copy packaging/dev.enzim.Remote1.conf usr/share/dbus-1/system.d/dev.enzim.Remote1.conf 0644
+        copy packaging/dev.enzim.Remote1.policy usr/share/polkit-1/actions/dev.enzim.Remote1.policy 0644
         copy packaging/55-enzimos-sharing-firewall-info.rules usr/share/polkit-1/rules.d/55-enzimos-sharing-firewall-info.rules 0644
         for doc in docs/*.md; do copy "$doc" "usr/share/doc/$service/${doc#docs/}" 0644; done
         ;;
