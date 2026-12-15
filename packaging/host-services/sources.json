@@ -41,7 +41,7 @@
     "release": 99,
     "rust": "1.95.0"
   },
-  "enzimos-rust-remote-access": {
+  "enzimos-remote-access-runtime": {
     "repo": "enzimos-remote-access",
     "commit": "33a73692d3f97822fc2429bc1dd1d2bdec426bfd",
     "version": "0.2.0",

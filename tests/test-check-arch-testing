@@ -44,12 +44,12 @@ STABLE_EXTRA = [
     ("mesa", "1:26.3.1-3", [], []),
 ]
 ENZIMOS = [
-    ("enzui-desktop", "0.1.0-5", ["glibc>=2.44", "libjxl.so=0.13-64", "mesa>=1:26.3.1-3"], []),
+    ("enzimos-desktop-session", "0.1.0-5", ["glibc>=2.44", "libjxl.so=0.13-64", "mesa>=1:26.3.1-3"], []),
     ("enzimos-sherpa-onnx-cpu", "1.13.8-4", ["onnxruntime=1.29.0", "glibc"], []),
 ]
 ENZIMOS_OS = [
     ("pacman", "7.1.0.r9.g54d9411-4.3", [], ["libalpm.so=16-64"]),
-    ("enzimos-rust-packages-v2", "0.2.1-59", ["libalpm.so=16-64"], []),
+    ("enzimos-native-runtime", "0.2.1-59", ["libalpm.so=16-64"], []),
 ]
 
 
@@ -84,7 +84,7 @@ class Stages(Fixture):
 
     def test_soname_bump_in_testing(self):
         self.repo("extra-testing", [("libjxl", "0.14.0-1", [], ["libjxl.so=0.14-64"])])
-        row = self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]
+        row = self.findings()[("enzimos-desktop-session", "libjxl.so=0.13-64")]
         self.assertEqual(row["breaks_in"], "testing")
         self.assertEqual(row["scenarios"], ["enzimOS", "Arch with the add-on"])
         self.assertIn("libjxl 0.13.0-1 (extra) provides libjxl.so=0.13-64", row["stable_offers"])
@@ -99,24 +99,24 @@ class Stages(Fixture):
 
     def test_soname_dropped_from_the_installed_package(self):
         self.repo("extra-testing", [("libjxl", "0.14.0-1", [], [])])
-        row = self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]
+        row = self.findings()[("enzimos-desktop-session", "libjxl.so=0.13-64")]
         self.assertEqual(row["offers_then"], ["libjxl 0.14.0-1 (extra-testing) no longer provides libjxl.so"])
 
     def test_floor_satisfied_by_newer_release_and_broken_by_lost_epoch(self):
         self.repo("extra-testing", [("mesa", "1:26.4.0-1", [], [])])
         self.assertEqual(self.findings(), {})
         self.repo("extra-staging", [("mesa", "26.4.0-1", [], [])])
-        row = self.findings()[("enzui-desktop", "mesa>=1:26.3.1-3")]
+        row = self.findings()[("enzimos-desktop-session", "mesa>=1:26.3.1-3")]
         self.assertEqual(row["breaks_in"], "staging")
 
     def test_staging_reported_when_testing_is_clean(self):
         self.repo("extra-testing", [])
         self.repo("extra-staging", [("libjxl", "0.14.0-1", [], ["libjxl.so=0.14-64"])])
-        self.assertEqual(self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]["breaks_in"], "staging")
+        self.assertEqual(self.findings()[("enzimos-desktop-session", "libjxl.so=0.13-64")]["breaks_in"], "staging")
 
     def test_already_broken_in_stable(self):
         database(self.arch / "extra.db", [row for row in STABLE_EXTRA if row[0] != "libjxl"])
-        row = self.findings()[("enzui-desktop", "libjxl.so=0.13-64")]
+        row = self.findings()[("enzimos-desktop-session", "libjxl.so=0.13-64")]
         self.assertEqual(row["breaks_in"], "stable")
         self.assertEqual(row["stable_offers"], [])
 
@@ -128,8 +128,8 @@ class Stages(Fixture):
     def test_addon_dependency_on_a_package_only_enzimos_os_ships(self):
         # The add-on host only configures the enzimos repository.
         database(self.ours / "enzimos.db", ENZIMOS + [
-            ("enzimos-helper", "1-1", ["enzimos-rust-packages-v2"], [])])
-        row = self.findings()[("enzimos-helper", "enzimos-rust-packages-v2")]
+            ("enzimos-helper", "1-1", ["enzimos-native-runtime"], [])])
+        row = self.findings()[("enzimos-helper", "enzimos-native-runtime")]
         self.assertEqual(row["breaks_in"], "stable")
         self.assertEqual(row["scenarios"], ["Arch with the add-on"])
 

@@ -5,7 +5,7 @@ an existing Arch-based system.
 
     build-desktop-package EXPORT OUTPUT [--release N]
 
-OUTPUT/enzui-desktop: the session, shell, Settings, lock screen, compositor
+OUTPUT/enzimos-desktop-session: the session, shell, Settings, lock screen, compositor
 (enz-hyprland) and portal of the export. The user's own login manager lists the
 "enzUI" session.
 
@@ -111,7 +111,7 @@ def build_greeter(export, manifest, output, release, package, target_databases):
     output.parent.mkdir(parents=True, exist_ok=True)
     dropin.write_text(GREETD_DROPIN)
     files.append((dropin, 'usr/lib/systemd/system/greetd.service.d/enzui.conf', 0o644))
-    depends = sorted({'enzui-desktop', 'greetd', *requirements(*mapped(files, links), target_databases)})
+    depends = sorted({'enzimos-desktop-session', 'greetd', *requirements(*mapped(files, links), target_databases)})
     row = package(output, 'enzimos-greeter', files, depends, [],
                   description='The enzimOS login screen for greetd', release=release,
                   license_identifiers=('MIT',), backups=('etc/greetd/enzui.toml',), links=links)
@@ -169,18 +169,19 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
         depends = sorted({*depends, 'pipewire', 'wireplumber', 'noise-suppression-for-voice'})
     if missing:
         raise SystemExit('no installed package provides: ' + ', '.join(missing))
-    row = package(output / 'enzui-desktop', 'enzui-desktop', files, depends, [],
+    row = package(output / 'enzimos-desktop-session', 'enzimos-desktop-session', files, depends, [],
                   description='enzUI desktop session for Arch-based systems (enzimOS)', release=release,
                   license_identifiers=('MIT', 'BSD-3-Clause'), links=links,
+                  conflicts=('enzui-desktop',), replaces=('enzui-desktop',),
                   optdepends=('enzimos-greeter: the enzimOS login screen',
                               'networkmanager: network settings', 'bluez-utils: Bluetooth settings',
                               'power-profiles-daemon: power modes', 'cups: printers',
                               'firewalld: network trust (incoming connections)',
                               'fcitx5: input methods', 'wf-recorder: screen recording'))
-    report = {'status': 'PASS-enzui-desktop-package-built', 'source_revision': manifest['source_revision'],
+    report = {'status': 'PASS-enzimos-desktop-session-package-built', 'source_revision': manifest['source_revision'],
               'xwayland': xwayland, 'bundled_libraries': sorted(carried),
               'excluded_components': sorted(EXCLUDED_COMPONENTS), **row}
-    (output / 'enzui-desktop/build.json').write_text(json.dumps(report, indent=2) + '\n')
+    (output / 'enzimos-desktop-session/build.json').write_text(json.dumps(report, indent=2) + '\n')
     report['greeter'] = build_greeter(export, manifest, output / 'enzimos-greeter', release, package, target_databases)
     for path in (report['package'], report['greeter']['package']):
         if not check_package(Path(path), target_databases):

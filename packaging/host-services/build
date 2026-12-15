@@ -50,7 +50,7 @@ case "$service" in
         dependencies=(polkit dbus-broker-units systemd openssh iproute2 firewalld wayvnc)
         build_dependencies=(dbus openssl openssh iproute2)
         ;;
-    enzimos-rust-remote-access)
+    enzimos-remote-access-runtime)
         description='enzimOS native runtime binaries'
         build_dependencies=(dbus openssl openssh iproute2)
         ;;
@@ -71,12 +71,12 @@ read -r repo commit version release rust < <(jq -er --arg service "$service" \
     && $release =~ ^[1-9][0-9]*$ && $rust =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 if [[ $service == *remote-access ]]; then
     # The runtime binaries and the units that call them must come from one source commit.
-    jq -e '[.["enzimos-remote-access"], .["enzimos-rust-remote-access"]]
+    jq -e '[.["enzimos-remote-access"], .["enzimos-remote-access-runtime"]]
         | map([.repo // "enzimos-remote-access", .commit, .rust]) | unique | length == 1' \
         "$recipe_dir/sources.json" > /dev/null
-    runtime=$(jq -er '.["enzimos-rust-remote-access"] | "\(.version)-\(.release)"' "$recipe_dir/sources.json")
+    runtime=$(jq -er '.["enzimos-remote-access-runtime"] | "\(.version)-\(.release)"' "$recipe_dir/sources.json")
     if [[ $service == enzimos-remote-access ]]; then
-        dependencies=("enzimos-rust-remote-access=$runtime" "${dependencies[@]}")
+        dependencies=("enzimos-remote-access-runtime=$runtime" "${dependencies[@]}")
     fi
 fi
 export RUSTUP_TOOLCHAIN="$rust" CARGO_BUILD_JOBS=4 GIT_ALLOW_PROTOCOL=https
@@ -237,7 +237,7 @@ case "$service" in
         copy packaging/55-enzimos-sharing-firewall-info.rules usr/share/polkit-1/rules.d/55-enzimos-sharing-firewall-info.rules 0644
         for doc in docs/*.md; do copy "$doc" "usr/share/doc/$service/${doc#docs/}" 0644; done
         ;;
-    enzimos-rust-remote-access)
+    enzimos-remote-access-runtime)
         # The ISO runtime admission accepts exactly the listed binaries, their unstripped
         # digests in the build registry, and the license.
         options='!debug !strip'
@@ -263,7 +263,7 @@ case "$service" in
         copy LICENSE "usr/share/licenses/$service/LICENSE" 0644
         ;;
 esac
-if [[ $service != enzimos-rust-remote-access ]]; then
+if [[ $service != enzimos-remote-access-runtime ]]; then
     for file in LICENSE*; do copy "$file" "usr/share/licenses/$service/$file" 0644; done
     copy README.md "usr/share/doc/$service/README.md" 0644
 fi
@@ -282,6 +282,9 @@ cd "$assembly"
     printf 'depends=('; printf ' %q' "${dependencies[@]}"; printf ' )\n'
     if [[ $service == enzimos-developer-tools ]]; then
         printf "backup=('etc/mise/config.toml')\n"
+    fi
+    if [[ $service == enzimos-remote-access-runtime ]]; then
+        printf "replaces=('enzimos-rust-remote-access')\nconflicts=('enzimos-rust-remote-access')\n"
     fi
     printf 'options=(%s)\n' "$options"
     printf "package() { cp -a --no-preserve=ownership \"\$startdir/payload/.\" \"\$pkgdir/\"; }\n"

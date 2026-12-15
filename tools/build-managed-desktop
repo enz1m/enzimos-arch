@@ -153,7 +153,7 @@ def build(args):
                     'size': size, 'pkgdesc': 'enzimOS desktop session, compositor and recovery desktop',
                     'url': 'https://github.com/enz1m/enzimos-shell', 'packager': 'enzimOS',
                     'builddate': int(os.environ.get('SOURCE_DATE_EPOCH', '1789344000')),
-                    'license': 'MIT', 'conflict': 'enzui-desktop', 'provides': f'enzui-desktop={version}'}
+                    'license': 'MIT', 'conflict': 'enzimos-desktop-session'}
         info = root / '.PKGINFO'
         info.write_text(''.join(f'{key} = {value}\n' for key, value in metadata.items())
                         + ''.join(f'depend = {name}\n' for name in dependencies)

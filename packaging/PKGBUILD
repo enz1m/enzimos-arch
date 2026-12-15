@@ -30,7 +30,7 @@ sha256sums=('17540b0694cfb206e6b4858788bdced3fbac5062a335aba9fef6f7e0eee902bd'
 
 package_enzimos-desktop() {
     pkgdesc='enzimOS desktop (enzUI session, Settings, Files, Terminal, Store) as an extra session'
-    depends=('enzui-desktop' 'enzim-files' 'enzim-terminal' 'enzim-store'
+    depends=('enzimos-desktop-session' 'enzim-files' 'enzim-terminal' 'enzim-store'
              'enzimos-app-permissions' 'enzimos-background-apps' 'enzui-mcp-center'
              'enzimos-phone-link' 'enzimos-host-updates' 'noto-fonts'
              'flatpak' 'xdg-desktop-portal' 'polkit')

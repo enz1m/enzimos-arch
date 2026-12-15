@@ -274,36 +274,7 @@ separately packaged native stage owners with `--exclude-package ARCHIVE`.
 The build receipt records the archive, hash and ELF dependency plan. Add that
 receipt to `build-os-repo --reports` and include the installer supporting
 `desktop_package` in the same release. The managed runtime conflicts with the
-Arch add-on `enzui-desktop` because both packages supply the same session.
-
-### Adopt the desktop from ISO #5, #6, or #7
-
-Verify the published ISO checksum and extract
-`/enzimos/desktop-preview.tar.zst` with xorriso. Obtain the new desktop
-package and its detached signature from the verified candidate repository.
-Create a fallback generation and mount the new generation in the same
-isolated root and boot staging used for system updates. Stop desktop and
-package activity in that generation, then run its migration preflight.
-
-```sh
-tools/migrate-desktop desktop-preview.tar.zst enzimos-desktop-runtime-VERSION-x86_64.pkg.tar.zst
-```
-
-The tool hashes the original archive against the known ISO payloads, then
-compares every candidate conflict to the corresponding original bytes, mode or
-symlink target. Review its overwrite and retirement lists. It lists changed
-obsolete files for retention and blocks any changed file that the new package
-must own. Review those conflicts and back up and relocate them explicitly
-before retrying. For a file listed in the new package's backup metadata,
-restore the reviewed saved bytes and mode after adoption. ISO #6's installer
-edits `/etc/pam.d/enzui-lock`, so preserve that configuration. If the
-generation lacks a desktop dependency, provide its original signed archive
-with repeatable `--dependency ARCHIVE` arguments. ISO #6 lacks Hyprpicker.
-Run with `--apply` to install with exact per-path overwrites. The transaction
-requires trusted signatures on all local archives. The apply step checks that
-every incoming path has the new owner. Keep the fallback generation selectable
-and confirm the new one after verifying desktop login, compositor and portal
-operation.
+Arch add-on `enzimos-desktop-session` because both packages supply the same session.
 
 ### Arch ABI rebuild workflow
 

@@ -17,7 +17,7 @@ COHORTS = {
         "host-service-",
         {"enzimos-agent-harness", "enzimos-ai-gateway", "enzimos-app-permissions", "enzimos-background-apps",
          "enzimos-developer-tools", "enzui-mcp-center", "enzimos-phone-link",
-         "enzimos-remote-access", "enzimos-rust-remote-access"},
+         "enzimos-remote-access", "enzimos-remote-access-runtime"},
     ),
     "native-apps": (
         "Build native desktop apps",

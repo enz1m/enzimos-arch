@@ -30,7 +30,7 @@ Developer Tools preserves Pacman's backup entry for `etc/mise/config.toml`.
 Keep package release numbers distinct from ISO builds with different bytes.
 
 Remote Access ships as two packages from one source commit.
-`enzimos-rust-remote-access` carries the binaries listed in the source's
+`enzimos-remote-access-runtime` carries the binaries listed in the source's
 `packaging/rust/runtime.json`. `enzimos-remote-access` carries the system
 units, policies, the source's pacman hooks and the `enzimos-remote` launcher,
 and depends on that exact runtime version. The build stops unless both entries

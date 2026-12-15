@@ -20,12 +20,12 @@ cp "$base/tools/package_elf_deps.py" "$inputs/"
 jq -er --arg package "$package" --argjson release "$release" '
     if has($package) and .[$package].release < $release
     then .[$package].release = $release else error("unsuitable ABI rebuild release") end
-    | if $package == "enzimos-rust-remote-access"
+    | if $package == "enzimos-remote-access-runtime"
       then .["enzimos-remote-access"].release = $release else . end
 ' "$base/packaging/$family/sources.json" > "$inputs/sources.json"
 # The descriptor pins the Rust runtime release, so it is rebuilt alongside it.
 if [[ $package == enzimos-remote-access ]]; then
-    jq --argjson release "$release" '.["enzimos-rust-remote-access"].release = $release' \
+    jq --argjson release "$release" '.["enzimos-remote-access-runtime"].release = $release' \
        "$inputs/sources.json" >"$inputs/sources.new"
     mv "$inputs/sources.new" "$inputs/sources.json"
 fi
