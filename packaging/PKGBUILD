@@ -18,14 +18,14 @@ source=('enzim.flatpakrepo'
         'enzimos-mime-order'
         'zz-enzimos-mime-order.hook')
 sha256sums=('17540b0694cfb206e6b4858788bdced3fbac5062a335aba9fef6f7e0eee902bd'
-            'a12511b8524006d6ee62de4bfdd5cf8483991a8fd0fbfac778fcf66f4be03220'
+            '01f7d6d165b330e4ff27f7064ed09407e3fdd1195fe33bb6f03154e55da5addf'
             'af513f83e715f3f12f6957b3d2124bac63824aa2539099199ec934ceb5580c8f'
             '273c7cd0764ba8f43ccf289f650feabce2c7afc3e3356ae078716455288b462f'
             'c323a0c50ff52de881624e0abf23a07a525b978cfe07fb7c9402986640c6aeea'
             '7f94fc42a09538a5c499da812c293f3c4b89cbbaf8b2923b121cb3caa76951d4'
-            'fd3c2858420c2d4aafa22bebc56cc9f6841400e82f1bebdd2e3895976892a93d'
-            'c99542b991d340b68a51b6e7cabfaedf406d53b3ce4ab3699ce5623424be2714'
-            'bcd012218913cc2332c2fe964cb0bebb6d8aa072b9ff7de5d7c7bf1012a6f822'
+            'ad390d0e8a44cd852e1f2b169ebb1cbc3744f18390fba5bcd0b83b7a1fabb981'
+            '3dc9a604c077961e2596d71eac00e9497ebb62e520c3f45f88757d669789df24'
+            '1baafff8c5cc500ad8a89db790c2ed3a6421652302dd6edcab7d90bde36c6901'
             'a1f89d4304a9c7748c6097fdad2e63b4d751a1eb7f502267a87be6efda4114f9')
 
 package_enzimos-desktop() {
