@@ -79,7 +79,7 @@ flatpak_uninstall() {
 # system user and does not count.
 enzui_running() {
     local uid
-    for uid in $(ps -C enz-hyprland,enzui-shell -o uid= 2>/dev/null); do
+    for uid in $(ps -C enzimos-hyprlan,enzimos-shell -o uid= 2>/dev/null); do
         (( uid >= 1000 )) && return 0
     done
     return 1

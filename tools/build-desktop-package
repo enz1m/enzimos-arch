@@ -6,7 +6,7 @@ an existing Arch-based system.
     build-desktop-package EXPORT OUTPUT [--release N]
 
 OUTPUT/enzimos-desktop-session: the session, shell, Settings, lock screen, compositor
-(enz-hyprland) and portal of the export. The user's own login manager lists the
+(enzimos-hyprland) and portal of the export. The user's own login manager lists the
 "enzUI" session.
 
 OUTPUT/enzimos-greeter (optional): the enzimOS login screen for greetd. Arch's
@@ -42,7 +42,7 @@ BUNDLED = ('libabsl_', 'libglslang', 'libSPIRV')
 # Libraries the export brings itself (the private compositor prefix).
 PRIVATE_PREFIX = '/usr/lib/enzui/compositor/'
 SETTINGS_ACTIVATION_FILES = {
-    'usr/lib/enzui/bin/enzui-settings': 0o755,
+    'usr/lib/enzui/bin/enzimos-settings': 0o755,
     'usr/lib/systemd/user/enzui-agent-dev.enzim.Settings.service': 0o644,
     'usr/share/dbus-1/services/dev.enzim.Settings.service': 0o644,
     'usr/share/enzui/agent-apps/dev.enzim.Settings.json': 0o644,
@@ -164,7 +164,7 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     depends = sorted({*depends, 'xdg-desktop-portal',
                       'accountsservice', 'xdg-utils', 'polkit', 'udisks2', 'upower', 'vulkan-icd-loader', 'vulkan-swrast',
                       'grim', 'hyprpicker', 'poppler', 'python-pillow', 'wl-clipboard', 'xkeyboard-config'})
-    if any(destination == 'usr/lib/systemd/user/enzui-microphone-cleanup.service'
+    if any(destination == 'usr/lib/systemd/user/enzimos-microphone-cleanup.service'
            for _, destination, _ in files):
         depends = sorted({*depends, 'pipewire', 'wireplumber', 'noise-suppression-for-voice'})
     if missing:

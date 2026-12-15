@@ -130,7 +130,7 @@ def build(args):
                     backup.append(name)
             else:
                 raise ValueError(f'unexpected desktop stage member: {source}')
-        session = root / 'usr/bin/enzui-session'
+        session = root / 'usr/bin/enzimos-session'
         if session.is_symlink() or not session.resolve().is_relative_to(root):
             raise ValueError('expected a regular installed session launcher')
         body = session.read_text()

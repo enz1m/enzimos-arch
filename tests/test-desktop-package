@@ -58,7 +58,7 @@ def verify_managed_receipts():
     update_receipts = recipe["update_receipts"]
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        session_name = "usr/bin/enzui-session"
+        session_name = "usr/bin/enzimos-session"
         omitted = "usr/lib/enzui/compositor/prefix/lib/libabsl_scoped_mock_log.so"
         recovery_omitted = "usr/lib/enzimos-recovery-compositor/prefix/lib/libabsl_scoped_mock_log.so"
         default = "etc/UPower/UPower.conf"

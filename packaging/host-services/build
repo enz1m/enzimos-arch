@@ -131,7 +131,7 @@ case "$service" in
     enzimos-ai-gateway)
         copy target/release/enzimos-ai-gateway usr/bin/enzimos-ai-gateway 0755
         copy deploy/enzimos-ai-gateway.service usr/lib/systemd/user/enzimos-ai-gateway.service 0644
-        wants="$payload/usr/lib/systemd/user/enzui-session.target.wants"
+        wants="$payload/usr/lib/systemd/user/enzimos-session.target.wants"
         mkdir -p "$wants"
         ln -s ../enzimos-ai-gateway.service "$wants/enzimos-ai-gateway.service"
         ;;
@@ -184,7 +184,7 @@ case "$service" in
         done
         copy packaging/background-policy.json usr/share/enzui/mcp-center/background-policy.json 0644
         copy packaging/enzui-center.service usr/lib/systemd/user/enzui-center.service 0644
-        copy packaging/enzui-agent-flatpak@.service usr/lib/systemd/user/enzui-agent-flatpak@.service 0644
+        copy packaging/enzimos-agent-flatpak@.service usr/lib/systemd/user/enzimos-agent-flatpak@.service 0644
         ;;
     enzimos-phone-link)
         license='MIT OR Apache-2.0'

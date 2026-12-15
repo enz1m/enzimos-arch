@@ -128,7 +128,7 @@ predicted() {
     local names=$1
     if grep -Eq '^(linux|linux-lts|linux-zen|linux-hardened|linux-rt|linux-firmware[a-z0-9-]*|[a-z]+-ucode|systemd|mkinitcpio|cryptsetup) ' <<<"$names"; then
         printf '{"action":"restart","reason":"%s"}' "$(reason "$names")"
-    elif grep -Eq '^(enzimos-desktop-session|enz-hyprland|mesa|xdg-desktop-portal[a-z0-9-]*) ' <<<"$names"; then
+    elif grep -Eq '^(enzimos-desktop-session|enzimos-hyprland|mesa|xdg-desktop-portal[a-z0-9-]*) ' <<<"$names"; then
         printf '{"action":"sign-out","reason":"desktop"}'
     else
         printf 'null'

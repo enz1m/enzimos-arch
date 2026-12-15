@@ -8,7 +8,7 @@ desktop() {
     local uid
     while read -r uid _; do
         [[ $uid =~ ^[0-9]+$ && $uid -ge 1000 && $uid -lt 60000 ]] || continue
-        if timeout 5 systemctl --user -M "$uid@" is-active --quiet enzui-session-ready.target; then
+        if timeout 5 systemctl --user -M "$uid@" is-active --quiet enzimos-session-ready.target; then
             echo "$uid"
             return 0
         fi

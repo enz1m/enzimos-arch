@@ -57,10 +57,10 @@ package_enzimos-inference-service() {
         install -d "$units/$service.service.d"
         printf '[Service]\nSlice=enzimos-ai.slice\n' > "$units/$service.service.d/30-ai-slice.conf"
     done
-    install -d "$units/enzui-session.target.wants"
+    install -d "$units/enzimos-session.target.wants"
     local unit
     for unit in enzimos-ai-setup.service enzimos-inference.service enzimos-model-catalog-schedule.service; do
-        ln -s "../$unit" "$units/enzui-session.target.wants/$unit"
+        ln -s "../$unit" "$units/enzimos-session.target.wants/$unit"
     done
     install -Dm644 deploy/keys/ai-catalog-v2.gpg "$pkgdir/usr/share/enzimos/keys/ai-catalog-v2.gpg"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
@@ -75,8 +75,8 @@ package_enzimos-ai-broker() {
     local units="$pkgdir/usr/lib/systemd/user"
     install -Dm755 target/release/enzimos-ai-broker "$pkgdir/usr/lib/enzimos-ai/enzimos-ai-broker"
     install -Dm644 deploy/enzimos-ai-broker.service "$units/enzimos-ai-broker.service"
-    install -d "$units/enzui-session.target.wants"
-    ln -s ../enzimos-ai-broker.service "$units/enzui-session.target.wants/enzimos-ai-broker.service"
+    install -d "$units/enzimos-session.target.wants"
+    ln -s ../enzimos-ai-broker.service "$units/enzimos-session.target.wants/enzimos-ai-broker.service"
     install -Dm644 deploy/dev.enzim.AI1.service "$pkgdir/usr/share/dbus-1/services/dev.enzim.AI1.service"
     install -Dm644 -t "$pkgdir/usr/share/dbus-1/interfaces" interfaces/dev.enzim.AI1{,.Control}.xml
     install -Dm644 interfaces/API.md "$pkgdir/usr/share/doc/$pkgname/API.md"
