@@ -30,7 +30,7 @@
     "rust": "1.95.0"
   },
   "enzimos-phone-link": {
-    "commit": "a21e44b0b7dd63fd53e284f90d00b6d56f83c95c",
+    "commit": "f92222b02883896f51afac3af1b30e70b79eb0c1",
     "version": "0.1.0",
     "release": 8,
     "rust": "1.99.1"
