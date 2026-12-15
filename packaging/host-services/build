@@ -188,12 +188,12 @@ case "$service" in
         ;;
     enzimos-phone-link)
         license='MIT OR Apache-2.0'
-        for binary in enzremote-signaling enzremote-webrtc-server enzremote-uplink; do
+        for binary in phone-link-signaling phone-link-webrtc-server phone-link-uplink; do
             copy "target/release/$binary" "usr/libexec/enzimos-phone-link/$binary" 0755
         done
         for worker in input-wl input-pointer input-eis screencopy; do
             ENZUI_COMPOSITOR_SETUP_DIR="$protocol_root" "scripts/build-$worker"
-            copy "target/$worker/enzremote-$worker" "usr/libexec/enzimos-phone-link/enzremote-$worker" 0755
+            copy "target/$worker/phone-link-$worker" "usr/libexec/enzimos-phone-link/phone-link-$worker" 0755
         done
         while read -r _ file; do
             copy "$protocols/$file" "usr/share/licenses/$service/protocols/$file" 0644
