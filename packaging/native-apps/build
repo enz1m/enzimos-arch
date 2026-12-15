@@ -18,7 +18,7 @@ case "$app" in
         binary=files-app entry=Files description='enzUI file manager'
         features=(--features center)
         dependencies+=(libarchive glib2 systemd-libs gstreamer gst-plugins-base-libs curl poppler-glib libheif)
-        build_dependencies+=(libarchive systemd-libs gstreamer gst-plugins-base-libs curl poppler-glib libheif)
+        build_dependencies+=(libarchive systemd-libs gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good curl poppler-glib libheif)
         optional=('udisks2: mount disk images' 'yt-dlp: inspect media-service URLs' 'ffmpeg: merge media streams')
         ;;
     enzimos-photos)
