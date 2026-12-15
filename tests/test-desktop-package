@@ -39,7 +39,7 @@ def verify_desktop_dependencies():
         report = recipe["build"](export, work / "packages", 1, tools)
         assert {"upower", "udisks2", "python-pillow"} <= set(report["depends"]), report
 
-        missing = "usr/share/enzui/agent-apps/dev.enzui.Settings.json"
+        missing = "usr/share/enzui/agent-apps/dev.enzim.Settings.json"
         manifest.write_text(json.dumps({
             **inventory, "files": [row for row in entries if row["path"] != "/" + missing],
         }))

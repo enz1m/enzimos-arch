@@ -43,9 +43,9 @@ BUNDLED = ('libabsl_', 'libglslang', 'libSPIRV')
 PRIVATE_PREFIX = '/usr/lib/enzui/compositor/'
 SETTINGS_ACTIVATION_FILES = {
     'usr/lib/enzui/bin/enzui-settings': 0o755,
-    'usr/lib/systemd/user/enzui-agent-dev.enzui.Settings.service': 0o644,
-    'usr/share/dbus-1/services/dev.enzui.Settings.service': 0o644,
-    'usr/share/enzui/agent-apps/dev.enzui.Settings.json': 0o644,
+    'usr/lib/systemd/user/enzui-agent-dev.enzim.Settings.service': 0o644,
+    'usr/share/dbus-1/services/dev.enzim.Settings.service': 0o644,
+    'usr/share/enzui/agent-apps/dev.enzim.Settings.json': 0o644,
 }
 
 

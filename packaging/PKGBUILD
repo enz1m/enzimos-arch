@@ -17,7 +17,7 @@ source=('enzimos.flatpakrepo'
         'enzui-mimeapps.list'
         'enzimos-mime-order'
         'zz-enzimos-mime-order.hook')
-sha256sums=('d9628aee0aaca7826c9410719b1d72daefe9d55ffc9a813c831b7ff7979c89ff'
+sha256sums=('45d6ca0d7eaef454a15d16c3104bac0973b4c4502eed664e4898f965ed488117'
             'a12511b8524006d6ee62de4bfdd5cf8483991a8fd0fbfac778fcf66f4be03220'
             'af513f83e715f3f12f6957b3d2124bac63824aa2539099199ec934ceb5580c8f'
             '273c7cd0764ba8f43ccf289f650feabce2c7afc3e3356ae078716455288b462f'
