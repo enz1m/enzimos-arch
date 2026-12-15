@@ -22,7 +22,7 @@ sudo ./enzimos-try install              # desktop: session, Settings, Files, Ter
 sudo ./enzimos-try install --apps       # plus Text and Task Manager
 sudo ./enzimos-try install --ai         # plus the on-device assistant and voice typing
 sudo ./enzimos-try install --models     # plus LFM3-VL-2B (default), MiniCPM5 1B and Whisper base (about 2 GB)
-sudo ./enzimos-try install --flatpak-apps   # plus the enzimOS Flatpak apps
+sudo ./enzimos-try install --flatpak-apps   # plus the enzim Apps Flatpak apps
 sudo ./enzimos-try install --greeter    # plus the enzimOS login screen (greetd), from the next boot
 sudo ./enzimos-try install --replace-flatpaks   # uninstall Flatpak copies of Files, Text, ... (data kept)
 sudo ./enzimos-try status
@@ -58,7 +58,7 @@ replace GNOME Keyring through that repository.
 Default installation adds an enzUI session without changing SDDM/GDM or their
 PAM configuration. Only `--greeter` opts into changing the login manager.
 The `--flatpak-apps` option installs the stable apps currently available from the
-signed enzimOS Flatpak remote at `flatpak.enzim.dev`. Installations of the same
+signed enzim Apps Flatpak remote at `flatpak.enzim.dev`. Installations of the same
 apps that are already present are preserved.
 
 If a fresh install fails before adding packages (for example an unreachable
@@ -118,7 +118,7 @@ is suspended when the graphical session locks. Existing phone pairings are kept.
 | Path | What |
 |---|---|
 | `enzimos-try` | the install / remove tool |
-| `packaging/PKGBUILD` | meta-packages: `enzimos-desktop`, `enzimos-apps`, `enzimos-ai`, `enzimos-flatpak-remote` |
+| `packaging/PKGBUILD` | meta-packages: `enzimos-desktop`, `enzimos-apps`, `enzimos-ai`, `enzim-flatpak-remote` |
 | `tools/build-desktop-package` | packages the enzUI session and optional greeter separately |
 | `tools/build-repo` | collects the component packages from the enzimOS build, signs everything, writes the repository |
 | `tools/build-os-repo` | adds the `enzimos-os` system repository that the installation media builder reads |

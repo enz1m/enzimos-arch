@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Select the enzimOS components provided by tools/build-repo.
 pkgbase=enzimos-meta
-pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzimos-flatpak-remote enzimos-host-updates)
+pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzim-flatpak-remote enzimos-host-updates)
 pkgver=0.1.0
-pkgrel=10
+pkgrel=11
 arch=('any')
 url='https://github.com/enz1m'
 license=('MIT')
-source=('enzimos.flatpakrepo'
+source=('enzim.flatpakrepo'
         'enzimos-host-update'
         'enzimos-host-update-check.service'
         'enzimos-host-update@.service'
@@ -17,7 +17,7 @@ source=('enzimos.flatpakrepo'
         'enzui-mimeapps.list'
         'enzimos-mime-order'
         'zz-enzimos-mime-order.hook')
-sha256sums=('45d6ca0d7eaef454a15d16c3104bac0973b4c4502eed664e4898f965ed488117'
+sha256sums=('17540b0694cfb206e6b4858788bdced3fbac5062a335aba9fef6f7e0eee902bd'
             'a12511b8524006d6ee62de4bfdd5cf8483991a8fd0fbfac778fcf66f4be03220'
             'af513f83e715f3f12f6957b3d2124bac63824aa2539099199ec934ceb5580c8f'
             '273c7cd0764ba8f43ccf289f650feabce2c7afc3e3356ae078716455288b462f'
@@ -34,7 +34,7 @@ package_enzimos-desktop() {
              'enzimos-app-permissions' 'enzimos-background-apps' 'enzui-mcp-center'
              'enzimos-phone-link' 'enzimos-host-updates' 'noto-fonts'
              'flatpak' 'xdg-desktop-portal' 'polkit')
-    optdepends=('enzimos-flatpak-remote: optional enzimOS Flatpak app repository'
+    optdepends=('enzim-flatpak-remote: optional enzim Apps Flatpak repository'
                 'enzimos-apps: Text and Task Manager'
                 'enzimos-ai: on-device assistant and voice typing'
                 'networkmanager: network settings'
@@ -68,11 +68,13 @@ package_enzimos-ai() {
                 'enzimos-llama-vulkan: run models on the GPU')
 }
 
-package_enzimos-flatpak-remote() {
-    pkgdesc='The signed enzimOS Flatpak repository, offered to Flatpak and the Store'
+package_enzim-flatpak-remote() {
+    pkgdesc='The signed enzim Apps Flatpak repository, offered to Flatpak and the Store'
     depends=('flatpak')
+    replaces=('enzimos-flatpak-remote')
+    conflicts=('enzimos-flatpak-remote')
     # Flatpak adds remotes from this folder for system installations.
-    install -Dm644 "$srcdir/enzimos.flatpakrepo" "$pkgdir/etc/flatpak/remotes.d/enzimos.flatpakrepo"
+    install -Dm644 "$srcdir/enzim.flatpakrepo" "$pkgdir/etc/flatpak/remotes.d/enzim.flatpakrepo"
 }
 
 package_enzimos-host-updates() {

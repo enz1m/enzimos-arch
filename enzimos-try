@@ -361,12 +361,12 @@ install() {
     [[ $WITH_AI == 1 ]] && packages+=(enzimos-ai)
     [[ $WITH_MODELS == 1 ]] && packages+=(enzimos-ai-models)
     [[ $WITH_GREETER == 1 ]] && packages+=(enzimos-greeter)
-    [[ $WITH_FLATPAK_APPS == 1 ]] && packages+=(enzimos-flatpak-remote)
+    [[ $WITH_FLATPAK_APPS == 1 ]] && packages+=(enzim-flatpak-remote)
     echo "This will:"
     echo "  - add the signed enzimOS package repository and its key"
     echo "  - upgrade the whole system first (pacman -Syu; Arch does not support partial upgrades)"
     echo "  - install: ${packages[*]}"
-    [[ $WITH_FLATPAK_APPS == 1 ]] && echo "  - add the enzimOS Flatpak repository and install its apps"
+    [[ $WITH_FLATPAK_APPS == 1 ]] && echo "  - add the enzim Apps Flatpak repository and install its apps"
     [[ $WITH_GREETER == 1 ]] && echo "  - replace your login screen with the enzimOS one from the next boot (currently: $(current_display_manager)); \`enzimos-try remove\` restores it"
     [[ $WITH_GREETER == 1 && $(current_display_manager) == greetd.service ]] \
         && echo "  - note: greetd is your login manager; it will show the enzimOS login screen instead of its current greeter"
@@ -467,17 +467,17 @@ install() {
         done
     fi
     if [[ $WITH_FLATPAK_APPS == 1 ]]; then
-        say "Installing published enzimOS Flatpak apps"
+        say "Installing published enzim Apps Flatpak apps"
         local published_apps
-        if ! published_apps=$(flatpak remote-ls --system --app --arch=x86_64 --columns=application,branch enzimos); then
-            die "the desktop packages are installed, but the enzimOS Flatpak remote could not be read"
+        if ! published_apps=$(flatpak remote-ls --system --app --arch=x86_64 --columns=application,branch enzim); then
+            die "the desktop packages are installed, but the enzim Apps Flatpak remote could not be read"
         fi
         while read -r id; do
             if [[ -n $(flatpak_scopes "$id") ]]; then
                 echo "    $id is already installed; left as it is"
                 continue
             fi
-            if flatpak install --system --noninteractive enzimos "$id//stable"; then
+            if flatpak install --system --noninteractive enzim "$id//stable"; then
                 echo "flatpak-app $id" >> "$STATE"
             else
                 flatpak_failed=1
@@ -575,7 +575,7 @@ remove() {
         local apps id
         apps=$(flatpak list --system --app --columns=application,origin) || die "could not list system Flatpak apps; the removal journal is kept"
         while read -r id; do
-            if awk -v app="$id" '$1 == app && $2 == "enzimos" { found=1 } END { exit !found }' <<< "$apps"; then
+            if awk -v app="$id" '$1 == app && $2 == "enzim" { found=1 } END { exit !found }' <<< "$apps"; then
                 flatpak_uninstall system "$id" || die "could not remove $id; the removal journal is kept"
             fi
         done < <(awk '$1 == "flatpak-app" {print $2}' "$STATE" | sort -u)
