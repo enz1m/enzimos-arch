@@ -18,7 +18,7 @@ USER_RUNTIMES=/run/user
 DESKTOP_LISTS=(/etc/xdg/mimeapps.list /etc/xdg/enzui-mimeapps.list)
 MARK_BEGIN='# >>> enzimos-try: enzimOS packages'
 MARK_END='# <<< enzimos-try'
-NATIVE_APPS=(io.github.enzui.Files io.github.enzui.Terminal io.github.enzui.Store)
+NATIVE_APPS=(dev.enzim.Files dev.enzim.Terminal dev.enzim.Store)
 TARGET_USER=${SUDO_USER:-}
 
 die() { echo "enzimos-try: $*" >&2; exit 1; }
@@ -342,10 +342,10 @@ duplicate_flatpaks() {
     local id scope
     local native_apps=("${NATIVE_APPS[@]}")
     if [[ ${WITH_APPS:-0} == 1 ]] || pacman -Q enzimos-text >/dev/null 2>&1; then
-        native_apps+=(io.github.enzui.Text)
+        native_apps+=(dev.enzim.Text)
     fi
     if [[ ${WITH_APPS:-0} == 1 ]] || pacman -Q enzimos-task-manager >/dev/null 2>&1; then
-        native_apps+=(io.github.enzui.TaskManager)
+        native_apps+=(dev.enzim.TaskManager)
     fi
     for id in "${native_apps[@]}"; do
         while read -r scope; do

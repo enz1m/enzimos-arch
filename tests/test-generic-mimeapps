@@ -60,11 +60,11 @@ update-desktop-database "$apps"
 snapshot >"$work/before"
 
 # Install the enzimOS apps and enzimos-desktop's lists, then run the pacman hooks in order.
-app io.github.enzui.Files inode/directory application/zip
-app io.github.enzui.Text text/plain text/x-python
-app org.enzimos.Photos image/png
+app dev.enzim.Files inode/directory application/zip
+app dev.enzim.Text text/plain text/x-python
+app dev.enzim.Photos image/png
 # An enzimOS app that neither list names still goes after the system's apps.
-app io.github.enzui.Video video/mp4
+app dev.enzim.Video video/mp4
 install -m644 "$here/packaging/mimeapps.list" "$here/packaging/enzui-mimeapps.list" "$config/"
 # A system app an administrator makes enzUI's default keeps its place elsewhere.
 printf 'text/x-tex=org.gnome.TextEditor.desktop;\n' >>"$config/enzui-mimeapps.list"
@@ -80,7 +80,7 @@ while read -r session type result; do
     case $session in
         enzUI:*)
             [[ $type == video/mp4 ]] && continue
-            [[ $result == *=io.github.enzui.* || $result == *=org.enzimos.* ]] ||
+            [[ $result == *=dev.enzim.* ]] ||
                 { echo "FAIL: $session $type: $result, expected an enzimOS app"; fail=1; } ;;
         *)
             if [[ $before == *= ]]; then
@@ -92,9 +92,9 @@ while read -r session type result; do
     esac
 done <"$work/after"
 # The fixture reproduces the problem without the reorder step.
-grep -q '^sway inode/directory xdg-mime=io.github.enzui.Files.desktop$' "$work/unordered" ||
+grep -q '^sway inode/directory xdg-mime=dev.enzim.Files.desktop$' "$work/unordered" ||
     { echo "FAIL: fixture does not reproduce the generic-mode default"; fail=1; }
-grep -q '^none application/zip xdg-mime=io.github.enzui.Files.desktop$' "$work/after" ||
+grep -q '^none application/zip xdg-mime=dev.enzim.Files.desktop$' "$work/after" ||
     { echo "FAIL: a type only enzimOS opens lost its app"; fail=1; }
 grep -q 'Exec = /usr/share/libalpm/scripts/enzimos-mime-order' "$here/packaging/zz-enzimos-mime-order.hook"
 [[ zz-enzimos-mime-order.hook > update-desktop-database.hook ]]

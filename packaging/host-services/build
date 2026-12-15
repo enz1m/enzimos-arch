@@ -202,8 +202,8 @@ case "$service" in
             copy "scripts/$helper" "usr/libexec/enzimos-phone-link/$helper" 0755
         done
         copy packaging/start-host usr/libexec/enzimos-phone-link/start-host 0755
-        copy packaging/org.enzimos.PhoneLink.desktop usr/share/applications/org.enzimos.PhoneLink.desktop 0644
-        copy packaging/org.enzimos.PhoneLink.svg usr/share/icons/hicolor/scalable/apps/org.enzimos.PhoneLink.svg 0644
+        copy packaging/dev.enzim.PhoneLink.desktop usr/share/applications/dev.enzim.PhoneLink.desktop 0644
+        copy packaging/dev.enzim.PhoneLink.svg usr/share/icons/hicolor/scalable/apps/dev.enzim.PhoneLink.svg 0644
         copy packaging/enzimos-phone-link.xml usr/lib/firewalld/services/enzimos-phone-link.xml 0644
         copy packaging/enzimos-phone-link.service usr/lib/systemd/user/enzimos-phone-link.service 0644
         copy packaging/90-enzimos-phone-link.preset usr/lib/systemd/user-preset/90-enzimos-phone-link.preset 0644

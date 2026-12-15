@@ -148,9 +148,8 @@ case "$app" in
         done
         ;;
 esac
-id="io.github.enzui.$entry"
+id="dev.enzim.$entry"
 if [[ $app == enzimos-photos ]]; then
-    id=org.enzimos.Photos
     copy "assets/$id-mime.xml" "usr/share/mime/packages/$id.xml" 0644
 fi
 sed -E "s@^(Exec|TryExec)=$binary( |$)@\1=$executable\2@" "assets/$id.desktop" > "$assembly/$id.desktop"

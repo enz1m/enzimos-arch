@@ -16,7 +16,7 @@ awk '
         host = ""; mine = ""
         for (i = 1; i <= n; i++) {
             if (apps[i] == "") continue
-            if (apps[i] ~ /^(io\.github\.enzui|org\.enzimos)\./) mine = mine apps[i] ";"
+            if (apps[i] ~ /^dev\.enzim\./) mine = mine apps[i] ";"
             else host = host apps[i] ";"
         }
         print substr($0, 1, split_at) host mine

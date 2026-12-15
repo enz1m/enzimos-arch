@@ -12,8 +12,8 @@ TARGET_USER=tester
 # Files and Text are system Flatpaks, Terminal is a user one.
 flatpak() {
     [[ $1 == info ]] || return 1
-    [[ $2 == --system && ( $3 == io.github.enzui.Files || $3 == io.github.enzui.Text ) ]] && return 0
-    [[ $2 == --user && $3 == io.github.enzui.Terminal ]] && return 0
+    [[ $2 == --system && ( $3 == dev.enzim.Files || $3 == dev.enzim.Text ) ]] && return 0
+    [[ $2 == --user && $3 == dev.enzim.Terminal ]] && return 0
     return 1
 }
 as_user() { "$@"; }
@@ -22,12 +22,12 @@ pacman() { return 1; }
 getent() { echo "tester:x:1000:1000::$work/flatpak-home:/bin/bash"; }
 # An account that never used Flatpak gets no user installation created by the check.
 found=$(duplicate_flatpaks)
-[[ $found == 'io.github.enzui.Files system' ]] || { echo "FAIL: duplicates without a user installation: $found"; exit 1; }
+[[ $found == 'dev.enzim.Files system' ]] || { echo "FAIL: duplicates without a user installation: $found"; exit 1; }
 mkdir -p "$work/flatpak-home/.local/share/flatpak"
 found=$(duplicate_flatpaks)
-[[ $found == $'io.github.enzui.Files system\nio.github.enzui.Terminal user' ]] || { echo "FAIL: duplicates: $found"; exit 1; }
+[[ $found == $'dev.enzim.Files system\ndev.enzim.Terminal user' ]] || { echo "FAIL: duplicates: $found"; exit 1; }
 found=$(WITH_APPS=1 duplicate_flatpaks)
-[[ $found == $'io.github.enzui.Files system\nio.github.enzui.Terminal user\nio.github.enzui.Text system' ]]
+[[ $found == $'dev.enzim.Files system\ndev.enzim.Terminal user\ndev.enzim.Text system' ]]
 home=$work/home; mkdir -p "$home/.config/autostart"
 printf '[Desktop Entry]\nExec=a\nOnlyShowIn=enzUI;\n' > "$home/.config/autostart/ours.desktop"
 printf '[Desktop Entry]\nExec=b\n' > "$home/.config/autostart/theirs.desktop"
