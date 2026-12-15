@@ -154,7 +154,7 @@ tools/build-repo --reports /path/to/component-build-reports \
 
 The desktop packager verifies the producer's file and link inventory and
 requires the recorded Xwayland binary and license. The companion is installed
-beside the compositor under `/usr/lib/enzui/compositor/`.
+beside the compositor under `/usr/lib/enzimos-desktop/compositor/`.
 The repository builder checks component archives against their build reports
 before signing. Keep private signing keys outside the checkout. See
 [`test/README.md`](test/README.md) to try a build in a VM.

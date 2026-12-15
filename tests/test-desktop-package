@@ -16,7 +16,7 @@ def verify_desktop_dependencies():
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         export = work / "export"
-        manifest = export / "usr/share/enzui/manifest.json"
+        manifest = export / "usr/share/enzimos-desktop/manifest.json"
         manifest.parent.mkdir(parents=True)
         entries = [
             {"path": "/" + path, "type": "file", "component": "agent", "mode": oct(mode)}
@@ -59,12 +59,12 @@ def verify_managed_receipts():
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         session_name = "usr/bin/enzimos-session"
-        omitted = "usr/lib/enzui/compositor/prefix/lib/libabsl_scoped_mock_log.so"
+        omitted = "usr/lib/enzimos-desktop/compositor/prefix/lib/libabsl_scoped_mock_log.so"
         recovery_omitted = "usr/lib/enzimos-recovery-compositor/prefix/lib/libabsl_scoped_mock_log.so"
         default = "etc/UPower/UPower.conf"
         vendor_default = f"usr/share/enzimos/desktop-defaults/{default}"
         session = root / session_name
-        os_receipt = root / "usr/share/enzui/os-integration.json"
+        os_receipt = root / "usr/share/enzimos-desktop/os-integration.json"
         recovery_receipt = root / "usr/share/enzimos/recovery-compositor.json"
         for path in (session, os_receipt, recovery_receipt):
             path.parent.mkdir(parents=True, exist_ok=True)

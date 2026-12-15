@@ -14,7 +14,7 @@ def verify_xwayland(desktop, manifest):
         raise SystemExit('desktop stage must include a locked Xwayland companion receipt')
     files = {row['path']: row for row in manifest['files']}
     for relative, mode, digest_key in (
-        ('usr/lib/enzui/compositor/hyprland-current-build/Xwayland', 0o755, 'binary_sha256'),
+        ('usr/lib/enzimos-desktop/compositor/hyprland-current-build/Xwayland', 0o755, 'binary_sha256'),
         ('usr/share/licenses/enzui-desktop/Xwayland-COPYING', 0o644, 'notice_sha256'),
     ):
         path = desktop / relative
@@ -32,7 +32,7 @@ def verify_xwayland(desktop, manifest):
 
 def verify_stage_xwayland(desktop):
     desktop = Path(desktop).resolve(strict=True)
-    manifest_path = desktop / 'usr/share/enzui/manifest.json'
+    manifest_path = desktop / 'usr/share/enzimos-desktop/manifest.json'
     if not manifest_path.is_file():
         raise SystemExit('desktop stage is missing the Shell export manifest')
     return verify_xwayland(desktop, json.loads(manifest_path.read_text()))

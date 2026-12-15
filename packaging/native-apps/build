@@ -119,14 +119,14 @@ assembly="$base/assembly"
 payload="$assembly/payload"
 mkdir -p "$payload" "$output"
 copy() { install -Dm "$3" -- "$1" "$payload/$2"; }
-executable="/usr/lib/enzui/apps/$binary"
+executable="/usr/lib/enzimos-desktop/apps/$binary"
 case "$app" in
     enzim-music|enzim-store) executable="/usr/bin/$binary" ;;
 esac
 copy "$CARGO_TARGET_DIR/release/$binary" "${executable#/}" 0755
 case "$app" in
     enzim-terminal)
-        printf '#!/bin/sh\nexec /usr/lib/enzui/apps/enzim-terminal "$@"\n' > "$assembly/enzim-terminal"
+        printf '#!/bin/sh\nexec /usr/lib/enzimos-desktop/apps/enzim-terminal "$@"\n' > "$assembly/enzim-terminal"
         copy "$assembly/enzim-terminal" usr/bin/enzim-terminal 0755
         ;;
     enzim-store)

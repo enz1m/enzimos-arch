@@ -38,7 +38,7 @@ COMPONENTS = {
     'enzimos-ai-models', 'enzimos-streaming-speech', 'enzimos-phone-link',
 }
 # Earlier names of the add-on's own packages, which a renamed package may replace.
-RETIRED = {'enzui-desktop', *(f'enzimos-{app}' for app in (
+RETIRED = {'enzui-desktop', 'enzimos-flatpak-remote', *(f'enzimos-{app}' for app in (
     'calendar', 'files', 'mail', 'music', 'photos', 'reader', 'store', 'task-manager', 'terminal', 'text'))}
 
 # A desktop-only repository avoids staging model/runtime packages when testing

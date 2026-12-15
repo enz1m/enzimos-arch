@@ -11,7 +11,7 @@ OUTPUT/enzimos-desktop-session: the session, shell, Settings, lock screen, compo
 
 OUTPUT/enzimos-greeter (optional): the enzimOS login screen for greetd. Arch's
 greetd package owns /etc/greetd/config.toml, so the greeter brings its own
-/etc/greetd/enzui.toml and a greetd.service drop-in that selects it;
+/etc/greetd/enzimos.toml and a greetd.service drop-in that selects it;
 `enzimos-try install --greeter` switches the login manager to greetd and
 `remove` switches it back.
 
@@ -40,9 +40,9 @@ EXCLUDED_TOOLS = {'greetd'}
 # Bundle libraries without versioned SONAME provides so host upgrades cannot break the compositor.
 BUNDLED = ('libabsl_', 'libglslang', 'libSPIRV')
 # Libraries the export brings itself (the private compositor prefix).
-PRIVATE_PREFIX = '/usr/lib/enzui/compositor/'
+PRIVATE_PREFIX = '/usr/lib/enzimos-desktop/compositor/'
 SETTINGS_ACTIVATION_FILES = {
-    'usr/lib/enzui/bin/enzimos-settings': 0o755,
+    'usr/lib/enzimos-desktop/bin/enzimos-settings': 0o755,
     'usr/lib/systemd/user/enzui-agent-dev.enzim.Settings.service': 0o644,
     'usr/share/dbus-1/services/dev.enzim.Settings.service': 0o644,
     'usr/share/enzui/agent-apps/dev.enzim.Settings.json': 0o644,
@@ -91,7 +91,7 @@ def tool_dependencies(manifest):
 GREETD_DROPIN = """# enzimOS login screen (enzimos-greeter): greetd runs the enzUI greeter.
 [Service]
 ExecStart=
-ExecStart=/usr/bin/greetd --config /etc/greetd/enzui.toml
+ExecStart=/usr/bin/greetd --config /etc/greetd/enzimos.toml
 """
 
 
@@ -104,17 +104,17 @@ def build_greeter(export, manifest, output, release, package, target_databases):
         if row['type'] == 'symlink':
             links.append((rel, row['target']))
         elif rel == 'etc/greetd/config.toml':
-            files.append((export / rel, 'etc/greetd/enzui.toml', 0o644))
+            files.append((export / rel, 'etc/greetd/enzimos.toml', 0o644))
         else:
             files.append((export / rel, rel, int(row['mode'], 8)))
     dropin = output.parent / 'greetd-enzui.conf'
     output.parent.mkdir(parents=True, exist_ok=True)
     dropin.write_text(GREETD_DROPIN)
-    files.append((dropin, 'usr/lib/systemd/system/greetd.service.d/enzui.conf', 0o644))
+    files.append((dropin, 'usr/lib/systemd/system/greetd.service.d/enzimos.conf', 0o644))
     depends = sorted({'enzimos-desktop-session', 'greetd', *requirements(*mapped(files, links), target_databases)})
     row = package(output, 'enzimos-greeter', files, depends, [],
                   description='The enzimOS login screen for greetd', release=release,
-                  license_identifiers=('MIT',), backups=('etc/greetd/enzui.toml',), links=links)
+                  license_identifiers=('MIT',), backups=('etc/greetd/enzimos.toml',), links=links)
     (output / 'build.json').write_text(json.dumps({'status': 'PASS-enzimos-greeter-package-built', **row}, indent=2) + '\n')
     return row
 
@@ -127,7 +127,7 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     from build_ai_packages import package
     from stage_installed_desktop import verify_export
 
-    manifest_path = export / 'usr/share/enzui/manifest.json'
+    manifest_path = export / 'usr/share/enzimos-desktop/manifest.json'
     if (manifest_path.is_symlink() or not manifest_path.is_file()
             or not manifest_path.resolve(strict=True).is_relative_to(export)):
         raise SystemExit('desktop manifest must be a regular file within the export')
@@ -150,7 +150,7 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
                               if packaged_modes.get(path) != mode)
     if missing_settings:
         raise SystemExit('missing Settings activation files or incorrect modes: ' + ', '.join(missing_settings))
-    manifest_rel = 'usr/share/enzui/manifest.json'
+    manifest_rel = 'usr/share/enzimos-desktop/manifest.json'
     if not any(rel == manifest_rel for _, rel, _ in files):
         files.append((export / manifest_rel, manifest_rel, 0o644))
     output.mkdir(parents=True, exist_ok=True)
