@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+# The NetBird client and daemon, unpatched, from a pinned upstream release. Upstream
+# publishes no pacman repository and Arch has no official package, so enzimos-os carries
+# this build under Arch's name; an official package can replace it later.
+pkgname=netbird
+pkgver=0.85.1
+pkgrel=1
+pkgdesc='Connect your devices into a secure WireGuard-based overlay network (client and daemon)'
+arch=('x86_64')
+url='https://github.com/netbirdio/netbird'
+license=('BSD-3-Clause')
+depends=()
+makedepends=('git' 'go')
+optdepends=('systemd-resolvedconf: DNS for the private network')
+options=('!debug' '!lto')
+# The release tag is unsigned. Its commit is pinned and must carry GitHub's
+# signature, which the platform adds to commits merged through its interface.
+_commit=27ae3fa4dd0a6de7e9ace81dffa3b87d6de74c31
+source=("git+$url.git#commit=$_commit?signed"
+        'netbird.service')
+sha256sums=('SKIP'
+            '56d7c3cc16410788e1b0c5e04c8148f3f8bb9774ff20c310321788f63679a9aa')
+# GitHub's commit signing key (web-flow).
+validpgpkeys=('968479A1AFF927E37D1A566BB5690EEEBB952194')
+
+prepare() {
+    cd netbird
+    test "$(git describe --tags --exact-match)" = "v$pkgver"
+    # Modules are fetched and checked against go.sum here; build() runs offline.
+    GOFLAGS=-mod=readonly go mod download -x
+}
+
+build() {
+    cd netbird
+    export CGO_ENABLED=0 GOPROXY=off GOFLAGS='-buildmode=pie -trimpath -mod=readonly -modcacherw'
+    go build -o netbird -ldflags "-X github.com/netbirdio/netbird/version.version=$pkgver" ./client
+}
+
+check() {
+    cd netbird
+    ./netbird version | grep -Fx "$pkgver"
+}
+
+package() {
+    install -Dm755 netbird/netbird "$pkgdir/usr/bin/netbird"
+    install -Dm644 netbird.service "$pkgdir/usr/lib/systemd/system/netbird.service"
+    install -Dm644 netbird/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

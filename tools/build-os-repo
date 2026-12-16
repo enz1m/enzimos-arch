@@ -58,12 +58,15 @@ SYSTEM = {
     # The managed libalpm for live updates. This repository precedes core, so
     # its pacman stays selected; every snapshot must carry it.
     'pacman',
+    'netbird',
 }
 # Hardware drivers are optional: a snapshot may carry them without requiring them. The
 # TOD libfprint serves only community fingerprint drivers.
 DRIVERS = {'enzimos-driver-ipts', 'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod',
            'howdy-enzimos', 'libfprint-tod-enzimos'}
-REQUIRED = SYSTEM - {'enzimos-xdg-desktop-portal-hyprland'} - DRIVERS
+# Private network providers Settings offers; never installed by default.
+MESH = {'netbird'}
+REQUIRED = SYSTEM - {'enzimos-xdg-desktop-portal-hyprland'} - DRIVERS - MESH
 ADD_ONS = {
     'enzim-files', 'enzim-text', 'enzim-terminal', 'enzim-store', 'enzim-task-manager',
     'enzimos-app-permissions', 'enzimos-background-apps', 'enzui-mcp-center', 'enzimos-phone-link',

@@ -234,6 +234,9 @@ case "$service" in
         copy packaging/dev.enzim.Remote1.service usr/share/dbus-1/system-services/dev.enzim.Remote1.service 0644
         copy packaging/dev.enzim.Remote1.conf usr/share/dbus-1/system.d/dev.enzim.Remote1.conf 0644
         copy packaging/dev.enzim.Remote1.policy usr/share/polkit-1/actions/dev.enzim.Remote1.policy 0644
+        copy packaging/dev.enzim.Mesh1.service usr/share/dbus-1/system-services/dev.enzim.Mesh1.service 0644
+        copy packaging/dev.enzim.Mesh1.conf usr/share/dbus-1/system.d/dev.enzim.Mesh1.conf 0644
+        copy packaging/dev.enzim.Mesh1.policy usr/share/polkit-1/actions/dev.enzim.Mesh1.policy 0644
         copy packaging/55-enzimos-sharing-firewall-info.rules usr/share/polkit-1/rules.d/55-enzimos-sharing-firewall-info.rules 0644
         for doc in docs/*.md; do copy "$doc" "usr/share/doc/$service/${doc#docs/}" 0644; done
         ;;
