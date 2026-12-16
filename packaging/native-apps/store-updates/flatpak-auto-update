@@ -5,7 +5,8 @@
 # update goes through the permission service's review: one that asks for new
 # access or comes from a source that does not verify signatures is left for
 # Store, where the person confirms it. A running app keeps its current version
-# until it exits; Flatpak removes the old one once nothing uses it.
+# until it exits; Flatpak removes the old one once nothing uses it. Runtimes
+# that no app uses any more are removed afterwards.
 set -eu
 scope="${1:-}"
 case "$scope" in
@@ -137,4 +138,41 @@ for remote in $remotes; do
         flatpak update "--$scope" --noninteractive $runtimes || status=1
     fi
 done
+
+# System runtimes that some account's own apps run on. Flatpak's unused check
+# only looks at the caller's per-user installation, so these are pinned while
+# it runs. A ref that is not a plain runtime ref is ignored.
+user_runtimes() {
+    uid_min=$(awk '$1 == "UID_MIN" {print $2}' /etc/login.defs 2>/dev/null)
+    getent passwd | awk -F: -v min="${uid_min:-1000}" '$3 >= min && $3 < 60000 {print $1 ":" $6}' |
+        while IFS=: read -r name home; do
+            data=$(session_data_home "$name")
+            for folder in "$home/.local/share" ${data:+"$data"}; do
+                for metadata in "$folder"/flatpak/app/*/current/active/metadata; do
+                    [ -f "$metadata" ] || continue
+                    ref=$(timeout 5 dd if="$metadata" iflag=nonblock bs=64k count=1 2>/dev/null |
+                        sed -n 's/^runtime=//p' | head -n 1)
+                    printf '%s\n' "$ref" | grep -Eqx '[A-Za-z0-9_.-]+/[A-Za-z0-9_]+/[A-Za-z0-9_.-]+' ||
+                        continue
+                    [ -e "$folder/flatpak/runtime/$ref" ] || echo "runtime/$ref"
+                done
+            done
+        done | sort -u
+}
+# Runtimes and extensions that no app needs any more, such as an older
+# Platform branch after the last app moved on.
+if [ "$scope" = system ]; then
+    pins=$(flatpak pin --system 2>/dev/null | sed 's/^[[:space:]]*//') || pins=
+    added=
+    for ref in $(user_runtimes); do
+        printf '%s\n' "$pins" | grep -Fqx "$ref" && continue
+        flatpak pin --system "$ref" >/dev/null 2>&1 && added="$added $ref"
+    done
+    flatpak uninstall --system --unused --noninteractive || status=1
+    for ref in $added; do
+        flatpak pin --system --remove "$ref" >/dev/null 2>&1 || status=1
+    done
+else
+    flatpak uninstall --user --unused --noninteractive || status=1
+fi
 exit "$status"

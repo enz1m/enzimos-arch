@@ -15,6 +15,7 @@ case "$*" in
     remotes*) printf 'fixture\t\nparked\tdisabled\n' ;;
     *"--app --columns=application fixture") printf 'org.example.Signed\norg.example.MoreAccess\norg.example.Unsigned\norg.example.Current\norg.example.NoToken\norg.example.NoPlan\n' ;;
     *"--runtime --columns=ref fixture") printf 'runtime/org.example.Platform/x86_64/1\n' ;;
+    "pin --system") printf '  runtime/org.example.Pinned/x86_64/1\n' ;;
 esac
 EOF
 cat > "$work/bin/enzimos-app-permissions" <<'EOF'
@@ -113,6 +114,33 @@ rm "$work/custom/enzim-store/automatic-updates"
 run system
 grep -q '"installation":"system"' "$log" || fail "system review did not target the system installation"
 echo "ok system updates honour each session's opt-out"
+
+grep -qx 'flatpak uninstall --user --unused --noninteractive' "$log" && fail "system run cleaned the user installation"
+grep -qx 'flatpak uninstall --system --unused --noninteractive' "$log" || fail "unused system runtimes were kept"
+
+# A system runtime that an account's own app runs on stays pinned while unused
+# runtimes are removed; an existing pin and a runtime of the account's own are left alone.
+apps=$work/home/.local/share/flatpak
+for entry in User:org.example.Platform/x86_64/2 Pinned:org.example.Pinned/x86_64/1 Own:org.example.Own/x86_64/1 Bad:../x; do
+    mkdir -p "$apps/app/org.example.${entry%%:*}/current/active"
+    printf '[Application]\nname=org.example.%s\nruntime=%s\n' "${entry%%:*}" "${entry#*:}" \
+        > "$apps/app/org.example.${entry%%:*}/current/active/metadata"
+done
+mkdir -p "$apps/runtime/org.example.Own/x86_64/1"
+run system
+calls=$(grep -E '^flatpak (pin|uninstall)' "$log")
+expected='flatpak pin --system
+flatpak pin --system runtime/org.example.Platform/x86_64/2
+flatpak uninstall --system --unused --noninteractive
+flatpak pin --system --remove runtime/org.example.Platform/x86_64/2'
+[[ $calls == "$expected" ]] || fail "unexpected cleanup calls: $calls"
+rm -r "$apps"
+echo "ok unused system runtimes are removed, keeping those that account apps use"
+
+run user
+grep -qx 'flatpak uninstall --user --unused --noninteractive' "$log" || fail "unused user runtimes were kept"
+! grep -q -- '--system' "$log" || fail "user run touched the system installation"
+echo "ok unused user runtimes are removed"
 
 # Added to another distribution, nothing updates until someone turns it on in Store.
 export ENZIMOS_OS_RELEASE=$work/arch-release
