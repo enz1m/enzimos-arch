@@ -15,8 +15,7 @@ from desktop_companion import verify_stage_xwayland
 from package_elf_deps import check_package, requirements, staged
 
 NAME = 'enzimos-desktop-runtime'
-# Replaced for one release so installed systems move to the new name.
-PREVIOUS_NAME = 'enzimos-desktop-runtime-v2'
+PREVIOUS_NAME = 'enzimos-desktop-runtime-v2'  # replaces and conflicts for one release
 DESKTOP_DEFAULTS = 'usr/share/enzimos/desktop-defaults'
 XDG_OVERRIDES = 'usr/share/enzimos/desktop-overrides'
 SYSTEM_DEFAULTS = {'etc/UPower/UPower.conf', 'etc/xdg/autostart/org.fcitx.Fcitx5.desktop'}
