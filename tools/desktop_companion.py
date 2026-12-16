@@ -15,7 +15,7 @@ def verify_xwayland(desktop, manifest):
     files = {row['path']: row for row in manifest['files']}
     for relative, mode, digest_key in (
         ('usr/lib/enzimos-desktop/compositor/hyprland-current-build/Xwayland', 0o755, 'binary_sha256'),
-        ('usr/share/licenses/enzui-desktop/Xwayland-COPYING', 0o644, 'notice_sha256'),
+        ('usr/share/licenses/enzimos-desktop/Xwayland-COPYING', 0o644, 'notice_sha256'),
     ):
         path = desktop / relative
         row = files.get('/' + relative, {})
