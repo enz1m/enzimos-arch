@@ -44,7 +44,7 @@ PUBLISHED = 'https://packages.enzim.dev/enzimos/x86_64/'
 DATABASES = ('enzimos.db', 'enzimos.files')
 SYSTEM = {
     'enzimos-desktop-runtime', 'enzimos-native-policy', 'enzimos-system-backend', 'enzimos-updates',
-    'enzimos-archive-keyring',
+    'enzimos-keyring',
     'enzimos-native-runtime', 'enzimos-installer', 'enzimos-remote-access-runtime',
     'enzimos-updates-runtime', 'enzimos-recovery-tools',
     'oo7-enzimos', 'greetd-enzimos', 'enzimos-xdg-desktop-portal-hyprland',

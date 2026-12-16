@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-pkgname=enzimos-archive-keyring
+pkgname=enzimos-keyring
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Public signing key and Pacman repositories for enzimOS'

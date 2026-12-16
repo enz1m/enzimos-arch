@@ -41,7 +41,7 @@ _add_elf_dependencies() {
 package_enzimos-inference-service() {
     pkgdesc='enzimOS local inference supervisor for chat, speech and worker-hosted AI'
     depends=('systemd' 'curl' 'gnupg')
-    optdepends=('enzimos-archive-keyring: verify the legacy model catalog'
+    optdepends=('enzimos-keyring: verify the legacy model catalog'
                 'bzip2: unpack downloaded speech models'
                 'enzimos-ai-onnx: ONNX Runtime for local AI workers'
                 'enzimos-openvino: OpenVINO inference on Intel hardware')
