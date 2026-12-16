@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 pkgname=enzimos-driver-ipts
 pkgver=0.1.0
-pkgrel=5
+pkgrel=6
 pkgdesc='Intel Precise Touch and Stylus driver from Linux Surface'
 arch=(any)
 url=https://github.com/linux-surface/linux-surface
@@ -9,8 +9,6 @@ license=(GPL-2.0-only)
 # The driver install adds headers for each installed kernel, whichever kernels those are;
 # a plain pacman install names the missing headers packages instead.
 depends=(dkms)
-replaces=(enzimos-ipts-dkms)
-conflicts=(enzimos-ipts-dkms)
 install=enzimos-driver-ipts.install
 makedepends=(git)
 _commit=9cd223c411499a6f66f2f5ae62e647a29390f9d0

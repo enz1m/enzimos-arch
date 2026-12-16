@@ -3,7 +3,7 @@
 pkgbase=enzimos-meta
 pkgname=(enzimos-desktop enzimos-apps enzimos-ai enzim-flatpak-remote enzimos-host-updates)
 pkgver=0.1.0
-pkgrel=11
+pkgrel=12
 arch=('any')
 url='https://github.com/enz1m'
 license=('MIT')
@@ -71,8 +71,6 @@ package_enzimos-ai() {
 package_enzim-flatpak-remote() {
     pkgdesc='The signed enzim Apps Flatpak repository, offered to Flatpak and the Store'
     depends=('flatpak')
-    replaces=('enzimos-flatpak-remote')
-    conflicts=('enzimos-flatpak-remote')
     # Flatpak adds remotes from this folder for system installations.
     install -Dm644 "$srcdir/enzim.flatpakrepo" "$pkgdir/etc/flatpak/remotes.d/enzim.flatpakrepo"
 }

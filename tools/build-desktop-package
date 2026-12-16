@@ -172,7 +172,6 @@ def build(export, output, release, build_tools=DEFAULT_BUILD_TOOLS, target_datab
     row = package(output / 'enzimos-desktop-session', 'enzimos-desktop-session', files, depends, [],
                   description='enzUI desktop session for Arch-based systems (enzimOS)', release=release,
                   license_identifiers=('MIT', 'BSD-3-Clause'), links=links,
-                  conflicts=('enzui-desktop',), replaces=('enzui-desktop',),
                   optdepends=('enzimos-greeter: the enzimOS login screen',
                               'networkmanager: network settings', 'bluez-utils: Bluetooth settings',
                               'power-profiles-daemon: power modes', 'cups: printers',

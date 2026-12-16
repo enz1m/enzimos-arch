@@ -286,9 +286,6 @@ cd "$assembly"
     if [[ $service == enzimos-developer-tools ]]; then
         printf "backup=('etc/mise/config.toml')\n"
     fi
-    if [[ $service == enzimos-remote-access-runtime ]]; then
-        printf "replaces=('enzimos-rust-remote-access')\nconflicts=('enzimos-rust-remote-access')\n"
-    fi
     printf 'options=(%s)\n' "$options"
     printf "package() { cp -a --no-preserve=ownership \"\$startdir/payload/.\" \"\$pkgdir/\"; }\n"
 } > PKGBUILD

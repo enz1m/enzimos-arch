@@ -198,8 +198,6 @@ cd "$assembly"
     printf 'pkgname=%q\npkgver=%q\npkgrel=%q\npkgdesc=%q\nurl=%q\n' "$app" "$version" "$release" "$description" "$source_url"
     printf "arch=('x86_64')\nlicense=('MIT')\n"
     printf 'depends=('; printf ' %q' "${dependencies[@]}"; printf ' )\n'
-    # Lets existing installs move from the previous package name.
-    printf 'replaces=(%q)\nconflicts=(%q)\n' "enzimos-${app#enzim-}" "enzimos-${app#enzim-}"
     if (( ${#optional[@]} )); then
         printf 'optdepends=('; printf ' %q' "${optional[@]}"; printf ' )\n'
     fi

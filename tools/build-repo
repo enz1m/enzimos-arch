@@ -37,9 +37,6 @@ COMPONENTS = {
     'enzimos-llama-cpu', 'enzimos-llama-vulkan', 'enzimos-whisper-cpu', 'enzimos-sherpa-onnx-cpu',
     'enzimos-ai-models', 'enzimos-streaming-speech', 'enzimos-phone-link',
 }
-# Earlier names of the add-on's own packages.
-RETIRED = {'enzui-desktop', 'enzimos-flatpak-remote', *(f'enzimos-{app}' for app in (  # replaces for one release
-    'calendar', 'files', 'mail', 'music', 'photos', 'reader', 'store', 'task-manager', 'terminal', 'text'))}
 
 # A desktop-only repository avoids staging model/runtime packages when testing
 # or offering only the extra desktop session. Neither profile replaces services
@@ -90,7 +87,7 @@ def admit_package(name, path):
         raise SystemExit(f'{path} does not contain the expected package {name}')
     if fields.get('arch') not in (['x86_64'], ['any']):
         raise SystemExit(f'{name} is not built for x86_64')
-    if not set(fields.get('replaces', []) + fields.get('conflict', [])) <= RETIRED:
+    if fields.get('replaces') or fields.get('conflict'):
         raise SystemExit(f'{name} could replace or conflict with installed packages')
 
 

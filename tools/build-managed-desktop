@@ -15,7 +15,6 @@ from desktop_companion import verify_stage_xwayland
 from package_elf_deps import check_package, requirements, staged
 
 NAME = 'enzimos-desktop-runtime'
-PREVIOUS_NAME = 'enzimos-desktop-runtime-v2'  # replaces and conflicts for one release
 DESKTOP_DEFAULTS = 'usr/share/enzimos/desktop-defaults'
 XDG_OVERRIDES = 'usr/share/enzimos/desktop-overrides'
 SYSTEM_DEFAULTS = {'etc/UPower/UPower.conf', 'etc/xdg/autostart/org.fcitx.Fcitx5.desktop'}
@@ -157,7 +156,6 @@ def build(args):
                     'license': 'MIT', 'conflict': 'enzimos-desktop-session'}
         info = root / '.PKGINFO'
         info.write_text(''.join(f'{key} = {value}\n' for key, value in metadata.items())
-                        + f'conflict = {PREVIOUS_NAME}\nreplaces = {PREVIOUS_NAME}\n'
                         + ''.join(f'depend = {name}\n' for name in dependencies)
                         + ''.join(f'backup = {name}\n' for name in backup))
         members = ['.PKGINFO', *(name for name in ('etc', 'usr') if (root / name).is_dir())]
