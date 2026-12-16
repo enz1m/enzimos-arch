@@ -1,15 +1,15 @@
 {
   "enzim-files": {
     "repo": "files",
-    "commit": "3163f29316e368ddddd2fcd40a817525b0469b5c",
-    "version": "0.1.30",
+    "commit": "2efa527bc0a458dadb84ffe876cfabe530cf5bc7",
+    "version": "0.1.32",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-terminal": {
     "repo": "terminal",
-    "commit": "9ec49a0a1cee364be78178007dcb9c3cbc90c26b",
-    "version": "0.1.17",
+    "commit": "b8089d3fc04c3548378c7b97ecff33cec1779a9c",
+    "version": "0.1.19",
     "release": 1,
     "rust": "1.99.1"
   },
@@ -17,55 +17,55 @@
     "repo": "store",
     "commit": "77bdc4b0f0ecf6e4a2c685480b8fb19177ada69f",
     "version": "0.1.25",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzim-text": {
     "repo": "text",
-    "commit": "3a2bfec3947e2f316ab94d3ea4737a0555962e50",
-    "version": "0.1.22",
+    "commit": "367ceb4107274e8a99bd788df24e96eea1746ffb",
+    "version": "0.1.24",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-task-manager": {
     "repo": "task-manager",
-    "commit": "7d1ef2028abb49cebafeb39bcd7075d3ade7dd6e",
-    "version": "0.1.17",
+    "commit": "45ab7e4b1e850084e5b05fc6f7de50e22f592d27",
+    "version": "0.1.19",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-music": {
     "repo": "music",
-    "commit": "1e09da20c1ed0c52f794b33319cc70461c851024",
-    "version": "0.2.14",
+    "commit": "29f56d59591ffbce227c4ab46b98033dcaf7ff71",
+    "version": "0.2.16",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-mail": {
     "repo": "mail",
-    "commit": "c5b153b8b1f7fb1f900f2c4cf5a998bba1453698",
-    "version": "0.1.22",
+    "commit": "030be4a9275e624bea4c33753d66b4c1aea14082",
+    "version": "0.1.24",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-photos": {
     "repo": "photos",
-    "commit": "c9554d48e88adc4c2ad2f91aa0a9f9192435c13d",
-    "version": "0.1.24",
+    "commit": "7da3b8268ee3125c210a885f532a7b5f261057b5",
+    "version": "0.1.26",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-reader": {
     "repo": "reader",
-    "commit": "aecfdf78b75e3901f88cd3ed5a785b393589e9e9",
-    "version": "0.1.17",
+    "commit": "c6f5793036f4e6def5d96fcd4124917cf2b04d39",
+    "version": "0.1.19",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-calendar": {
     "repo": "calendar",
-    "commit": "0d601944d7454952b604ff9582ffc1484f5a63e3",
-    "version": "0.1.20",
+    "commit": "49e31e47039441067aca2c30bfcf6d367b735d9b",
+    "version": "0.1.22",
     "release": 1,
     "rust": "1.99.1"
   }
