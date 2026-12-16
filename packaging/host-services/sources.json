@@ -30,22 +30,22 @@
     "rust": "1.95.0"
   },
   "enzimos-phone-link": {
-    "commit": "d9a79d29ba417b10fd0404951b2227eca0cbcadd",
+    "commit": "302d4dcaafc1e8b63ea4919212b3d0f8b06f5767",
     "version": "0.1.0",
-    "release": 9,
+    "release": 10,
     "rust": "1.99.1"
   },
   "enzimos-remote-access": {
-    "commit": "10473cbebb8092235663bc7e35a6e734f738f884",
+    "commit": "37d809141aa5ae95a7f814f02afed24de337ef4b",
     "version": "0.1.0",
-    "release": 100,
+    "release": 101,
     "rust": "1.95.0"
   },
   "enzimos-remote-access-runtime": {
     "repo": "enzimos-remote-access",
-    "commit": "10473cbebb8092235663bc7e35a6e734f738f884",
+    "commit": "37d809141aa5ae95a7f814f02afed24de337ef4b",
     "version": "0.2.0",
-    "release": 9,
+    "release": 10,
     "rust": "1.95.0"
   },
   "enzimos-ai-gateway": {
