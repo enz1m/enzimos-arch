@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+# The hands-free agent (the "brain") from enzimos-shell, pinned to the Shell revision whose body
+# protocol it speaks (handsfree/INTERFACE.md). The Shell starts it only after the person turns
+# hands-free on in Settings; it reaches models only through enzimos-ai-gateway.
+pkgname=enzimos-handsfree
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='enzimOS hands-free agent: operates the desktop by voice through the Shell, off by default'
+arch=('any')
+url='https://github.com/enz1m/enzimos-shell'
+license=('MIT')
+depends=('python' 'python-gobject' 'python-pillow' 'at-spi2-core' 'wl-clipboard' 'poppler'
+         'enzimos-ai-gateway' 'enzimos-streaming-speech')
+optdepends=('speech-dispatcher: spoken questions and results')
+makedepends=('git')
+_commit=34e744da8762f4a6a5926bf85791f1d4c5fde11d
+source=("enzimos-shell::git+${url}.git#commit=${_commit}")
+sha256sums=('SKIP')
+
+check() {
+    cd enzimos-shell
+    python -m py_compile handsfree/agent.py
+}
+
+package() {
+    cd enzimos-shell
+    # The Shell starts this exact file and checks that only root can change it: the agent receives desktop
+    # input rights for the length of a consented session.
+    install -Dm755 handsfree/agent.py "$pkgdir/usr/lib/enzimos-handsfree/agent"
+    install -Dm644 handsfree/INTERFACE.md "$pkgdir/usr/share/doc/$pkgname/INTERFACE.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
