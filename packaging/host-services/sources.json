@@ -36,16 +36,16 @@
     "rust": "1.99.1"
   },
   "enzimos-remote-access": {
-    "commit": "37d809141aa5ae95a7f814f02afed24de337ef4b",
+    "commit": "d2311b55af3560fdfacc9e63382245d961fc504d",
     "version": "0.1.0",
-    "release": 101,
+    "release": 102,
     "rust": "1.95.0"
   },
   "enzimos-remote-access-runtime": {
     "repo": "enzimos-remote-access",
-    "commit": "37d809141aa5ae95a7f814f02afed24de337ef4b",
+    "commit": "d2311b55af3560fdfacc9e63382245d961fc504d",
     "version": "0.2.0",
-    "release": 10,
+    "release": 11,
     "rust": "1.95.0"
   },
   "enzimos-ai-gateway": {
