@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-driver-fpmcu-tod
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Google USB fingerprint reader driver for fprintd'
 arch=(x86_64)
 url=https://github.com/enz1m/enzimos-arch
@@ -9,16 +9,20 @@ license=(LGPL-2.1-or-later)
 depends=(libfprint-tod-enzimos fprintd glib2 libgusb glibc openssl)
 makedepends=(pkgconf)
 options=(!lto)
-source=(fpmcu.c build.sh test.c)
-sha256sums=('533e7a4829c796bbcfb8297d469ba1a11e9b628a67cba08e0ca815d46035029c'
+source=(fpmcu.c build.sh test.c reader-test.c)
+sha256sums=('33a26cc31ed3ec28a1ff206eb7fdd8b05fd0c1b20976271bc69f5bdb946c5779'
             '2552ce06886e6292fa3ae95c61e955da0f56f6d0ca142fa4fdd70d644f80e1f9'
-            'd2528ba416d82c97e387a2bfdc292399419c320442d77acfdca7fa28220fd07c')
+            '518215a6c142e20d593c080ceae7a68abab456dccdf2954e93eb2fdef56afee0'
+            '52020f3dd4e38dc0331e1d7b18b389656a24f119418f7ac815b438b2b88f2bb9')
 
 build() {
   bash build.sh
 }
 
 check() {
+  cc -std=gnu11 $CFLAGS $LDFLAGS -o reader-test reader-test.c \
+    $(pkg-config --cflags --libs libfprint-2-tod-1 gusb) -lfprint-2 \
+    -Wl,-rpath-link,/usr/lib/libfprint-tod-enzimos
   cc -std=gnu11 $CFLAGS $LDFLAGS -o test-fpmcu test.c \
     $(pkg-config --cflags --libs libfprint-2-tod-1 gusb libcrypto) -lfprint-2 \
     -Wl,-rpath-link,/usr/lib/libfprint-tod-enzimos

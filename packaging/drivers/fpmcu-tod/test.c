@@ -12,6 +12,7 @@ static guint8 packet[528];
 static guint offset;
 static gboolean corrupt, wrong_secret, ready;
 static guint32 result;
+static guint partial, scans;
 static gboolean
 mock_interrupt (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size,
                 gsize *actual, guint timeout, GCancellable *cancel,
@@ -56,7 +57,14 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
     case 0x67:
       length = 5;
       buf[8] = 5;
-      memcpy (buf + 9, &result, 4);
+      scans++;
+      guint32 event = result;
+      if (partial)
+        {
+          partial--;
+          event = EVENT_MATCH | 4;
+        }
+      memcpy (buf + 9, &event, 4);
       break;
     case FRAME:
       g_assert_cmpuint (arg, ==, (1u << 28) + offset);
@@ -96,8 +104,11 @@ main (void)
   op.enrolling = FALSE;
   offset = 0;
   result = EVENT_MATCH | 1;
+  partial = 2;
+  scans = 0;
   g_assert_true (scan (task, &op, NULL));
   g_assert_true (op.matched);
+  g_assert_cmpuint (scans, ==, 3);
   g_assert_cmpuint (offset, ==, TEMPLATE_SIZE);
   wrong_secret = TRUE;
   offset = 0;
@@ -105,9 +116,18 @@ main (void)
   g_assert_false (op.matched);
   wrong_secret = FALSE;
   offset = 0;
+  partial = 3;
+  scans = 0;
+  g_assert_false (scan (task, &op, NULL));
+  g_assert_error (op.error, FP_DEVICE_RETRY, FP_DEVICE_RETRY_CENTER_FINGER);
+  g_clear_error (&op.error);
+  g_assert_cmpuint (scans, ==, 3);
+  offset = 0;
+  scans = 0;
   result = EVENT_MATCH;
   g_assert_true (scan (task, &op, NULL));
   g_assert_false (op.matched);
+  g_assert_cmpuint (scans, ==, 1);
   offset = 0;
   result = EVENT_MATCH | 1 | (1 << 12);
   g_assert_false (scan (task, &op, NULL));

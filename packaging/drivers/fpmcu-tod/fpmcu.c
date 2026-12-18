@@ -258,9 +258,12 @@ proof (Operation *op)
 }
 
 static gboolean
-event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value)
+event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value,
+       gboolean partial)
 {
-  for (int i = 0; i < 800; i++)
+  gint64 deadline = g_get_monotonic_time ()
+                    + (partial ? 1500 : 32000) * G_TIME_SPAN_MILLISECOND;
+  while (g_get_monotonic_time () < deadline)
     {
       if (g_cancellable_set_error_if_cancelled (cancel, &op->error))
         return FALSE;
@@ -282,6 +285,8 @@ event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value)
             return TRUE;
         }
     }
+  if (partial)
+    op->error = fpi_device_retry_new (FP_DEVICE_RETRY_CENTER_FINGER);
   return FALSE;
 }
 
@@ -289,7 +294,7 @@ typedef struct
 {
   GTask *task;
   int stage;
-  gboolean retry;
+  int quality;
 } Progress;
 static gboolean
 progress (gpointer arg)
@@ -299,7 +304,11 @@ progress (gpointer arg)
   if (!op->finished)
     fpi_device_enroll_progress (
         g_task_get_source_object (p->task), p->stage, NULL,
-        p->retry ? fpi_device_retry_new (FP_DEVICE_RETRY_GENERAL) : NULL);
+        p->quality ? fpi_device_retry_new (
+                         p->quality == 3   ? FP_DEVICE_RETRY_CENTER_FINGER
+                         : p->quality == 2 ? FP_DEVICE_RETRY_REMOVE_FINGER
+                                           : FP_DEVICE_RETRY_GENERAL)
+                   : NULL);
   g_object_unref (p->task);
   g_free (p);
   return G_SOURCE_REMOVE;
@@ -311,14 +320,25 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
   guint32 e;
   if (!op->enrolling)
     {
-      if (!transfer_template (op, cancel) || mode (op, MATCH, NULL)
-          || !event (op, cancel, EVENT_MATCH, &e))
+      if (!transfer_template (op, cancel))
         return FALSE;
+      // Only a partial capture may be retried without consuming a PAM attempt.
+      for (int attempt = 0;; attempt++)
+        {
+          if (g_cancellable_set_error_if_cancelled (cancel, &op->error)
+              || mode (op, MATCH, NULL)
+              || !event (op, cancel, EVENT_MATCH, &e, attempt != 0))
+            return FALSE;
+          if ((e & 15) != 4 || attempt == 2)
+            break;
+        }
       if (!(e & 15))
         return TRUE;
       if ((e & 15) == 2 || (e & 15) == 4)
         {
-          op->error = fpi_device_retry_new (FP_DEVICE_RETRY_GENERAL);
+          op->error = fpi_device_retry_new ((e & 15) == 4
+                                                ? FP_DEVICE_RETRY_CENTER_FINGER
+                                                : FP_DEVICE_RETRY_GENERAL);
           return FALSE;
         }
       if ((e & 0xf000) || ((e & 15) != 1 && (e & 15) != 3 && (e & 15) != 5))
@@ -330,7 +350,7 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
   for (int i = 0; i < 60; i++)
     {
       if (mode (op, ENROLL | IMAGE, NULL)
-          || !event (op, cancel, EVENT_ENROLL, &e))
+          || !event (op, cancel, EVENT_ENROLL, &e, FALSE))
         return FALSE;
       int percent = (e >> 4) & 255;
       if ((e & 15) > 3 || percent > 100)
@@ -339,11 +359,17 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
         return !(e & 15) && transfer_template (op, cancel) && proof (op);
       if (mode (op, ENROLL | FINGER_UP, NULL))
         return FALSE;
-      stage = MAX (stage, percent / 10);
+      // fprintd counts progress signals, even when the reported stage repeats.
+      int quality = e & 15;
+      int next = MIN (STAGES - 1, (percent * STAGES + 99) / 100);
+      if (!quality && next <= stage)
+        quality = 2;
+      if (!quality)
+        stage = next;
       Progress *p = g_new0 (Progress, 1);
-      *p = (Progress){ g_object_ref (task), stage, (e & 15) != 0 };
+      *p = (Progress){ g_object_ref (task), stage, quality };
       g_main_context_invoke (g_task_get_context (task), progress, p);
-      if (!event (op, cancel, EVENT_UP, &e))
+      if (!event (op, cancel, EVENT_UP, &e, FALSE))
         return FALSE;
     }
   return FALSE;

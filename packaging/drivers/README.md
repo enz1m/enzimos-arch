@@ -1,7 +1,11 @@
 # Hardware driver packages
 
 Drivers are downloaded after installation, only on computers that have the
-device. The installation media carry none of them. The catalog in
+device. Generic installation media carry none of them. A lapis-only image built
+with `build_iso.py --lapis-fingerprint` includes the Google FPMCU driver and
+its private TOD loader.
+
+The catalog in
 enzimos-packages (`crates/platform/src/hardware_drivers.rs`) matches the kernel
 modalias of the device, or a capability probe, to a driver and sets its policy:
 
