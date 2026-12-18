@@ -24,15 +24,64 @@ static const ReaderRoute routes[] = {
   { "Lapis", "0000:00:14.0", 7, "18d1", "5403" },
 };
 
+static gboolean
+board_matches (const char *sys, const char *dmi, const char *board)
+{
+  g_autofree char *efi = g_build_filename (sys, "firmware/efi", NULL);
+  g_autofree char *gsc = g_build_filename (sys, "bus/acpi/devices/GOOG0005:00", NULL);
+  g_autofree char *platform = g_build_filename (sys, "bus/platform/devices", NULL);
+  g_autofree char *bios = g_build_filename (dmi, "bios_version", NULL);
+  g_autofree char *pattern = g_strdup_printf ("^Google_%s[.][0-9]+([.][0-9]+)*$", board);
+  g_autofree char *upper = g_ascii_strup (board, -1);
+  g_autofree char *version = NULL;
+  g_autoptr (GDir) devices = g_dir_open (platform, 0, NULL);
+  if (!devices || g_file_test (efi, G_FILE_TEST_EXISTS)
+      || !g_file_test (gsc, G_FILE_TEST_IS_DIR)
+      || !attribute (dmi, "sys_vendor", "Google")
+      || !attribute (dmi, "product_name", board)
+      || !attribute (dmi, "board_name", board)
+      || !g_file_get_contents (bios, &version, NULL, NULL)
+      || !g_regex_match_simple (pattern, g_strstrip (version), 0, 0))
+    return FALSE;
+
+  const char *device;
+  while ((device = g_dir_read_name (devices)))
+    {
+      if (!g_str_has_prefix (device, "GOOG0016:") && !g_str_has_prefix (device, "GGL0001:"))
+        continue;
+      const char *fields[] = { "fwid", "frid", "hwid" };
+      for (guint i = 0; i < G_N_ELEMENTS (fields); i++)
+        {
+          g_autofree char *path = g_build_filename (platform, device, fields[i], NULL);
+          g_autofree char *value = NULL;
+          g_autoptr (GError) error = NULL;
+          if (!g_file_get_contents (path, &value, NULL, &error))
+            {
+              if (g_error_matches (error, G_FILE_ERROR, G_FILE_ERROR_NOENT))
+                continue;
+              return FALSE;
+            }
+          g_strstrip (value);
+          if (!strcmp (fields[i], "hwid"))
+            {
+              value[strcspn (value, " ")] = 0;
+              if (strcmp (value, upper))
+                return FALSE;
+            }
+          else if (!g_regex_match_simple (pattern, value, 0, 0))
+            return FALSE;
+        }
+    }
+  return TRUE;
+}
+
 static char *
 internal_serial (const char *sys, guint bus, guint address, guint port)
 {
   g_autofree char *dmi = g_build_filename (sys, "class/dmi/id", NULL);
   const ReaderRoute *route = NULL;
-  if (!attribute (dmi, "sys_vendor", "Google"))
-    return NULL;
   for (guint i = 0; i < G_N_ELEMENTS (routes); i++)
-    if (routes[i].port == port && attribute (dmi, "board_name", routes[i].board))
+    if (routes[i].port == port && board_matches (sys, dmi, routes[i].board))
       {
         route = &routes[i];
         break;
