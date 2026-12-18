@@ -140,6 +140,7 @@ case "$service" in
             copy "target/release/$binary" "usr/bin/$binary" 0755
         done
         copy deploy/enzimos-agent-harness.service usr/lib/systemd/user/enzimos-agent-harness.service 0644
+        copy deploy/enzimos-agent-harness.socket usr/lib/systemd/user/enzimos-agent-harness.socket 0644
         copy docs/PROTOCOL.md "usr/share/doc/$service/PROTOCOL.md" 0644
         ;;
     enzimos-app-permissions)
