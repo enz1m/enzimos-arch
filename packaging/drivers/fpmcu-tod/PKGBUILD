@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-driver-fpmcu-tod
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Google USB fingerprint reader driver for fprintd'
+arch=(x86_64)
+url=https://github.com/enz1m/enzimos-arch
+license=(LGPL-2.1-or-later)
+depends=(libfprint-tod-enzimos fprintd glib2 libgusb glibc openssl)
+makedepends=(pkgconf)
+options=(!lto)
+source=(fpmcu.c build.sh test.c)
+sha256sums=('533e7a4829c796bbcfb8297d469ba1a11e9b628a67cba08e0ca815d46035029c'
+            '2552ce06886e6292fa3ae95c61e955da0f56f6d0ca142fa4fdd70d644f80e1f9'
+            'd2528ba416d82c97e387a2bfdc292399419c320442d77acfdca7fa28220fd07c')
+
+build() {
+  bash build.sh
+}
+
+check() {
+  cc -std=gnu11 $CFLAGS $LDFLAGS -o test-fpmcu test.c \
+    $(pkg-config --cflags --libs libfprint-2-tod-1 gusb libcrypto) -lfprint-2 \
+    -Wl,-rpath-link,/usr/lib/libfprint-tod-enzimos
+  LD_LIBRARY_PATH=/usr/lib/libfprint-tod-enzimos ./test-fpmcu
+}
+
+package() {
+  install -Dm755 libfprint-2-tod-1-fpmcu.so \
+    "$pkgdir/usr/lib/libfprint-2/tod-1/libfprint-2-tod-1-fpmcu.so"
+  install -Dm644 /dev/stdin "$pkgdir/usr/lib/systemd/system/fprintd.service.d/fpmcu.conf" <<END
+[Service]
+StateDirectory=fprint-fpmcu
+StateDirectoryMode=0700
+END
+}

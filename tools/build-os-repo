@@ -50,7 +50,7 @@ SYSTEM = {
     'oo7-enzimos', 'greetd-enzimos', 'enzimos-xdg-desktop-portal-hyprland',
     'enzimos-agent-harness', 'enzimos-developer-tools', 'enzimos-remote-access',
     'enzimos-mount', 'android-file-transfer-enzimos', 'enzimos-icon-theme', 'enzimos-dev-monitor', 'enzimos-driver-ipts',
-    'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod', 'libfprint-tod-enzimos',
+    'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod', 'enzimos-driver-fpmcu-tod', 'libfprint-tod-enzimos',
     'howdy-enzimos',
     'enzimos-activity-service', 'enzimos-recovery-env',
     'enzimos-inference-service', 'enzimos-ai-broker', 'enzimos-ai-onnx', 'enzimos-ai-gateway', 'enzimos-dictation', 'enzimos-llama-cpu',
@@ -62,7 +62,7 @@ SYSTEM = {
 }
 # Hardware drivers are optional: a snapshot may carry them without requiring them. The
 # TOD libfprint serves only community fingerprint drivers.
-DRIVERS = {'enzimos-driver-ipts', 'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod',
+DRIVERS = {'enzimos-driver-ipts', 'enzimos-driver-intel-camera', 'enzimos-driver-cv3-tod', 'enzimos-driver-fpmcu-tod',
            'howdy-enzimos', 'libfprint-tod-enzimos'}
 # Private network providers Settings offers; never installed by default.
 MESH = {'netbird'}
