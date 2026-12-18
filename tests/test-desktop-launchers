@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from desktop_launchers import verify_launchers
+
+
+class LauncherTest(unittest.TestCase):
+    def test_basename_collision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            wrapper = root / "usr/bin/settings"
+            target = root / "usr/lib/desktop/bin/settings"
+            for path in (wrapper, target):
+                path.parent.mkdir(parents=True)
+            wrapper.write_text('#!/bin/sh\nLD_LIBRARY_PATH=/lib exec /usr/lib/desktop/bin/settings "$@"\n')
+            wrapper.chmod(0o755)
+            shutil.copy(sys.executable, target)
+            verify_launchers(root)
+            shutil.copy(wrapper, target)
+            with self.assertRaisesRegex(ValueError, "Expected ELF"):
+                verify_launchers(root)
+            target.unlink()
+            target.symlink_to(wrapper)
+            with self.assertRaisesRegex(ValueError, "Invalid launcher"):
+                verify_launchers(root)
+
+
+if __name__ == "__main__":
+    unittest.main()

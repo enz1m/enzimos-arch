@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 
+from desktop_launchers import verify_launchers
 from desktop_companion import verify_stage_xwayland
 from package_elf_deps import check_package, requirements, staged
 
@@ -156,6 +157,7 @@ def build(args):
         ))
         update_receipts(root, omitted, relocated, session)
         restrict_sudoers(root)
+        verify_launchers(root)
         dependencies = {*RUNTIME, *requirements(*staged(root), args.target_db)}
         if (root / 'usr/lib/enzimos-desktop/enzimos-print-queue').is_file():
             dependencies.add('cups>=2:2.4.20.r93.g17f067f1-1')
