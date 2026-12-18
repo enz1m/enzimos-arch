@@ -103,8 +103,11 @@ def build(args):
         root = Path(temporary)
         backup = []
         omitted, relocated = set(), {}
+        links = {}
         for source in sorted(stage.rglob('*')):
             name = source.relative_to(stage).as_posix()
+            if os.listxattr(source, follow_symlinks=False):
+                raise ValueError(f'unsupported desktop extended attributes: {name}')
             if source.is_dir() and not source.is_symlink():
                 continue
             if name in SEPARATELY_OWNED or source.name.split('.so', 1)[0] in ABSEIL_TEST_LIBRARIES:
@@ -122,14 +125,24 @@ def build(args):
                 raise ValueError(f'unexpected desktop stage path: {name}')
             target = root / name
             target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_symlink() or target.exists() or target.parent.resolve() != target.parent:
+                raise ValueError(f'duplicate or aliased desktop package member: {name}')
             if source.is_symlink():
                 target.symlink_to(source.readlink())
             elif source.is_file():
-                shutil.copy2(source, target)
+                info = source.stat()
+                first = links.setdefault((info.st_dev, info.st_ino), target)
+                if first == target:
+                    shutil.copy2(source, target)
+                else:
+                    os.link(first, target)
                 if name.startswith('etc/'):
                     backup.append(name)
             else:
                 raise ValueError(f'unexpected desktop stage member: {source}')
+        for directory in root.rglob('*'):
+            if directory.is_dir() and not directory.is_symlink():
+                directory.chmod(0o755)
         session = root / 'usr/bin/enzimos-session'
         if session.is_symlink() or not session.resolve().is_relative_to(root):
             raise ValueError('expected a regular installed session launcher')

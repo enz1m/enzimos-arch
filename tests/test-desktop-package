@@ -107,3 +107,39 @@ if __name__ == "__main__":
     verify_desktop_dependencies()
     verify_managed_receipts()
     verify_managed_sudoers()
+
+
+def verify_overlay():
+    overlay = runpy.run_path(str(Path(__file__).resolve().parent.parent/'tools/overlay-stage.py'))
+    with tempfile.TemporaryDirectory() as temp:
+        base, export, config, stage = (Path(temp)/name for name in ('base', 'export', 'config', 'stage'))
+        for path in ('usr/bin/session', 'usr/lib/bin/tool', 'usr/lib/comp/hyprland-current-build/enzimos-hyprland',
+                     'usr/lib/comp/hyprland-current-build/hyprctl/enzimos-hyprctl'):
+            (export/path).parent.mkdir(parents=True, exist_ok=True)
+            (export/path).touch()
+        manifest = export/'usr/share/enzimos-desktop/manifest.json'
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(json.dumps({'schema': 1, 'source_tree_dirty': False, 'source_revision': 'fixture',
+                                        'layout': {'bin': '/usr/lib/bin', 'compositor': '/usr/lib/comp'}}))
+        base.mkdir()
+        (base/'deleted').touch()
+        (base/'mode').touch()
+        (base/'carried').touch()
+        config.mkdir()
+        (config/'mode').touch()
+        (config/'mode').chmod(0o755)
+        overlay['assemble'](base, export, config, stage, {Path('carried')})
+        assert (stage/'mode').stat().st_mode & 0o777 == 0o755
+        assert (stage/'carried').is_file() and not (stage/'deleted').exists()
+        (config/'usr/bin').mkdir(parents=True)
+        (config/'usr/bin/session').touch()
+        try:
+            overlay['assemble'](base, export, config, stage, set())
+        except ValueError as error:
+            assert 'duplicate' in str(error)
+        else:
+            raise AssertionError('duplicate producer accepted')
+
+
+if __name__ == '__main__':
+    verify_overlay()
