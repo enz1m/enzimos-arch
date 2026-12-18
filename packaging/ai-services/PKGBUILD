@@ -2,13 +2,13 @@
 pkgbase=enzimos-ai-services
 pkgname=(enzimos-inference-service enzimos-ai-broker enzimos-ai-onnx)
 pkgver=0.3.10
-pkgrel=12
+pkgrel=13
 arch=('x86_64')
 url='https://github.com/enz1m/enzimos-inference-service'
 license=('MIT')
 makedepends=('git' 'rust' 'pkgconf' 'python')
 options=('!debug')
-_commit=2d0b201f9b6b4fb30822fb7f1be5df16af658025
+_commit=4f0afa19b51154961f78d998699b183f1d918bd0
 source=("enzimos-inference-service::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
@@ -75,8 +75,9 @@ package_enzimos-ai-broker() {
     local units="$pkgdir/usr/lib/systemd/user"
     install -Dm755 target/release/enzimos-ai-broker "$pkgdir/usr/lib/enzimos-ai/enzimos-ai-broker"
     install -Dm644 deploy/enzimos-ai-broker.service "$units/enzimos-ai-broker.service"
+    install -Dm644 deploy/enzimos-ai-broker.socket "$units/enzimos-ai-broker.socket"
     install -d "$units/enzimos-session.target.wants"
-    ln -s ../enzimos-ai-broker.service "$units/enzimos-session.target.wants/enzimos-ai-broker.service"
+    ln -s ../enzimos-ai-broker.socket "$units/enzimos-session.target.wants/enzimos-ai-broker.socket"
     install -Dm644 deploy/dev.enzim.AI1.service "$pkgdir/usr/share/dbus-1/services/dev.enzim.AI1.service"
     install -Dm644 -t "$pkgdir/usr/share/dbus-1/interfaces" interfaces/dev.enzim.AI1{,.Control}.xml
     install -Dm644 interfaces/API.md "$pkgdir/usr/share/doc/$pkgname/API.md"
