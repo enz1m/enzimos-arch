@@ -259,14 +259,23 @@ test_port (void)
   put_attr (iface, "ep_81/wMaxPacketSize", "0040");
   put_attr (iface, "ep_82/bmAttributes", "03");
   put_attr (iface, "ep_82/wMaxPacketSize", "0004");
-  g_autofree char *serial = internal_serial (sys, 3, 4);
+  g_autofree char *serial = internal_serial (sys, 3, 4, 7);
   g_assert_cmpstr (serial, ==, "0123456789ABCDEF");
-  g_assert_null (internal_serial (sys, 3, 5));
+  g_assert_null (internal_serial (sys, 3, 5, 7));
+  g_assert_null (internal_serial (sys, 3, 4, 6));
+  put_attr (sys, "class/dmi/id/board_name", "Moonstone");
+  g_assert_null (internal_serial (sys, 3, 4, 7));
+  put_attr (sys, "class/dmi/id/board_name", "Ruby");
+  g_assert_null (internal_serial (sys, 3, 4, 7));
+  put_attr (sys, "class/dmi/id/board_name", "Lapis");
+  put_attr (usb, "idProduct", "5402");
+  g_assert_null (internal_serial (sys, 3, 4, 7));
+  put_attr (usb, "idProduct", "5403");
   put_attr (usb, "removable", "removable");
-  g_assert_null (internal_serial (sys, 3, 4));
+  g_assert_null (internal_serial (sys, 3, 4, 7));
   put_attr (usb, "removable", "fixed");
   put_attr (iface, "ep_82/bmAttributes", "02");
-  g_assert_null (internal_serial (sys, 3, 4));
+  g_assert_null (internal_serial (sys, 3, 4, 7));
 }
 
 static gboolean

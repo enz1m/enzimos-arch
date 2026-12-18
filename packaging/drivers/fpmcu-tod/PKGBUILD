@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-driver-fpmcu-tod
 pkgver=0.1.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Google USB fingerprint reader driver for fprintd'
 arch=(x86_64)
 url=https://github.com/enz1m/enzimos-arch
@@ -12,9 +12,9 @@ options=(!lto)
 source=(fpmcu.c build.sh test.c reader-test.c reader.h)
 sha256sums=('08d63f3c800cd527fcfff32d5f409833cb6aca2a50848c5c2fbdf91ff8a688d5'
             '2552ce06886e6292fa3ae95c61e955da0f56f6d0ca142fa4fdd70d644f80e1f9'
-            '9dc8b09ba803fe0b56d56606194168a323e5b6a3cd1c61b4d6a3d6a29887b2c2'
+            '62d4d331a19ca7ef11cc164accd0421e8b4833b39ad4eccf61d70b406f33fda6'
             '52020f3dd4e38dc0331e1d7b18b389656a24f119418f7ac815b438b2b88f2bb9'
-            'be487f4afa15e6df6115677a48b5616d2490c29b79dc55a0c3650567349d77c6')
+            'e444e44c8907427548b1da45c37d86fba41043e9b5e8a4a9c83a99a54d1aa3e8')
 
 build() {
   bash build.sh

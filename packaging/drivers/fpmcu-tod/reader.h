@@ -11,28 +11,52 @@ attribute (const char *dir, const char *path, const char *expected)
          && !strcmp (g_strstrip (value), expected);
 }
 
+typedef struct
+{
+  const char *board;
+  const char *controller;
+  guint port;
+  const char *vendor;
+  const char *product;
+} ReaderRoute;
+
+static const ReaderRoute routes[] = {
+  { "Lapis", "0000:00:14.0", 7, "18d1", "5403" },
+};
+
 static char *
-internal_serial (const char *sys, guint bus, guint address)
+internal_serial (const char *sys, guint bus, guint address, guint port)
 {
   g_autofree char *dmi = g_build_filename (sys, "class/dmi/id", NULL);
+  const ReaderRoute *route = NULL;
+  if (!attribute (dmi, "sys_vendor", "Google"))
+    return NULL;
+  for (guint i = 0; i < G_N_ELEMENTS (routes); i++)
+    if (routes[i].port == port && attribute (dmi, "board_name", routes[i].board))
+      {
+        route = &routes[i];
+        break;
+      }
+  if (!route)
+    return NULL;
+
+  g_autofree char *devpath = g_strdup_printf ("%u", port);
   g_autofree char *path
-      = g_strdup_printf ("%s/bus/usb/devices/%u-7", sys, bus);
+      = g_strdup_printf ("%s/bus/usb/devices/%u-%u", sys, bus, port);
   g_autofree char *physical = g_strdup_printf (
-      "%s/devices/pci0000:00/0000:00:14.0/usb%u/%u-7", sys, bus, bus);
+      "%s/devices/pci0000:00/%s/usb%u/%u-%u", sys, route->controller, bus, bus, port);
   g_autofree char *resolved = realpath (path, NULL);
-  g_autofree char *interface = g_strdup_printf ("%s/%u-7:1.0", path, bus);
+  g_autofree char *interface = g_strdup_printf ("%s/%u-%u:1.0", path, bus, port);
   g_autofree char *number = g_strdup_printf ("%u", address);
   g_autofree char *serial_path = g_build_filename (path, "serial", NULL);
   g_autofree char *serial = NULL;
   // Match the kernel's physical connection and current device instance, not a
   // VID/PID alias.
   if (!bus || !address || !resolved || strcmp (resolved, physical)
-      || !attribute (dmi, "sys_vendor", "Google")
-      || !attribute (dmi, "board_name", "Lapis")
       || !attribute (path, "removable", "fixed")
-      || !attribute (path, "devpath", "7")
-      || !attribute (path, "idVendor", "18d1")
-      || !attribute (path, "idProduct", "5403")
+      || !attribute (path, "devpath", devpath)
+      || !attribute (path, "idVendor", route->vendor)
+      || !attribute (path, "idProduct", route->product)
       || !attribute (path, "bNumInterfaces", "1")
       || !attribute (path, "bConfigurationValue", "1")
       || !attribute (interface, "bInterfaceNumber", "00")
@@ -58,8 +82,7 @@ internal_serial (const char *sys, guint bus, guint address)
 static char *
 trusted_port (GUsbDevice *usb)
 {
-  if (g_usb_device_get_port_number (usb) != 7)
-    return NULL;
   return internal_serial ("/sys", g_usb_device_get_bus (usb),
-                          g_usb_device_get_address (usb));
+                          g_usb_device_get_address (usb),
+                          g_usb_device_get_port_number (usb));
 }
