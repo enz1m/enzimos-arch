@@ -1,7 +1,11 @@
 # Hardware driver packages
 
 Drivers are downloaded after installation, only on computers that have the
-device. The installation media carry none of them. The catalog in
+device. Generic installation media carry none of them. A lapis-only image built
+with `build_iso.py --lapis-fingerprint` includes the Google FPMCU driver and
+its private TOD loader.
+
+The catalog in
 enzimos-packages (`crates/platform/src/hardware_drivers.rs`) matches the kernel
 modalias of the device, or a capability probe, to a driver and sets its policy:
 
@@ -46,6 +50,7 @@ updates and plain `pacman -Syu`. Retry signs the rebuilt module the same way.
 | Broadcom STA Wi-Fi | `broadcom-wl` if Arch publishes it for every installed kernel, else `broadcom-wl-dkms` | Arch | offered, unless another kernel driver already gives the chip a Wi-Fi interface | proprietary | Arch has `broadcom-wl-dkms` in `extra`; it no longer publishes a prebuilt `broadcom-wl`. |
 | Surface touch and pen | `enzimos-driver-ipts` (`packaging/ipts-dkms`) | ours, DKMS | automatic | free | Arch has no IPTS package; the source comes from the Linux Surface kernel patches. |
 | Broadcom ControlVault 3 fingerprint | `enzimos-driver-cv3-tod` (`packaging/drivers/cv3-tod`) | ours | offered | community | Arch's `libfprint` has no TOD loader and no CV3 driver. |
+| Google FPMCU fingerprint | `enzimos-driver-fpmcu-tod` (`packaging/drivers/fpmcu-tod`) | ours | offered | community | USB 18d1:5403 with the vendor fingerprint interface and version 4 templates. |
 | Face unlock (infrared camera) | `howdy-enzimos` (`packaging/drivers/face-unlock`) | ours | offered | community | Howdy is not in the Arch repositories (only the AUR). |
 
 Community fingerprint drivers are libfprint TOD plugins. They depend on
