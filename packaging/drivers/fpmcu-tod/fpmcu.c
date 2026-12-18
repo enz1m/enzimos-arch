@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 #include "drivers_api.h"
+#include "reader.h"
+#include <glib/gstdio.h>
 #include <openssl/crypto.h>
 #include <openssl/rand.h>
 #include <string.h>
 
+#ifndef STATE
 #define STATE "/var/lib/fprint-fpmcu/"
+#endif
 #define TEMPLATE_SIZE 86080
 #define CHUNK 480
 #define STAGES 10
@@ -42,6 +46,10 @@ typedef struct
   FpPrint *print;
   gboolean enrolling, matched, finished;
   guint8 context[32], record[TEMPLATE_SIZE + 32];
+  GCancellable *cancel;
+  gint64 deadline;
+  gboolean opening, closing;
+  guint8 epoch[65];
   GError *error;
 } Operation;
 
@@ -62,6 +70,29 @@ sum (const guint8 *p, gsize len)
   return n;
 }
 
+static gint64
+until (gint64 outer, guint ms)
+{
+  gint64 end = g_get_monotonic_time () + ms * G_TIME_SPAN_MILLISECOND;
+  return outer ? MIN (outer, end) : end;
+}
+
+static guint
+remaining (Operation *op, gint64 end)
+{
+  if (op->error
+      || g_cancellable_set_error_if_cancelled (op->cancel, &op->error))
+    return 0;
+  gint64 us = end - g_get_monotonic_time ();
+  if (us <= 0)
+    {
+      g_set_error_literal (&op->error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT,
+                           "Fingerprint command expired");
+      return 0;
+    }
+  return (us + 999) / 1000;
+}
+
 static int
 command (Operation *op, guint16 id, guint8 version, const void *payload,
          gsize len, void *out, gsize min, gsize max)
@@ -75,8 +106,12 @@ command (Operation *op, guint16 id, guint8 version, const void *payload,
   if (len)
     memcpy (tx + 8, payload, len);
   tx[1] = -sum (tx, len + 8);
-  gboolean ok = g_usb_device_bulk_transfer (op->usb, 1, tx, len + 8, &n, 1500,
-                                            NULL, &op->error);
+  gint64 end = until (op->deadline, 300);
+  guint timeout = remaining (op, end);
+  gboolean ok
+      = timeout
+        && g_usb_device_bulk_transfer (op->usb, 1, tx, len + 8, &n, timeout,
+                                       op->cancel, &op->error);
   OPENSSL_cleanse (tx, sizeof tx);
   if (!ok || n != len + 8)
     return -1;
@@ -85,8 +120,10 @@ command (Operation *op, guint16 id, guint8 version, const void *payload,
   for (int i = 0; i < 16; i++)
     {
       guint8 irq[4];
-      if (!g_usb_device_interrupt_transfer (op->usb, 0x82, irq, 4, &n, 2000,
-                                            NULL, &op->error)
+      timeout = remaining (op, end);
+      if (!timeout
+          || !g_usb_device_interrupt_transfer (op->usb, 0x82, irq, 4, &n,
+                                               timeout, op->cancel, &op->error)
           || n != 4)
         return -1;
       if (word (irq) & 1)
@@ -94,8 +131,10 @@ command (Operation *op, guint16 id, guint8 version, const void *payload,
       if (i == 15)
         return -1;
     }
-  if (!g_usb_device_bulk_transfer (op->usb, 0x81, rx, sizeof rx, &n, 2000,
-                                   NULL, &op->error))
+  timeout = remaining (op, end);
+  if (!timeout
+      || !g_usb_device_bulk_transfer (op->usb, 0x81, rx, sizeof rx, &n,
+                                      timeout, op->cancel, &op->error))
     return -1;
   int rc = -1;
   if (n >= 8 && rx[0] == 3 && !rx[3] && !rx[6] && !rx[7]
@@ -127,32 +166,106 @@ mode (Operation *op, guint32 value, guint32 *result)
 }
 
 static gboolean
-idle (Operation *op, guint32 *seeded)
+protocol (Operation *op)
 {
-  guint8 info[512], enc[8];
-  guint32 current;
-  return !mode (op, 1u << 31, &current) && !current
-         && !command (op, INFO, 3, NULL, 0, info, 36, sizeof info)
-         && word (info) == 0x20205446 && word (info + 8) == 0x9849
-         && word (info + 20) == TEMPLATE_SIZE && word (info + 24) == 3
-         && !word (info + 28) && word (info + 32) == 4
-         && !command (op, ENC_STATUS, 0, NULL, 0, enc, 8, 8) && word (enc) == 1
-         && (*seeded = word (enc + 4)) <= 1;
+  guint8 reply[12];
+  return !command (op, 11, 0, NULL, 0, reply, 12, 12) && word (reply) == 8
+         && word (reply + 4) == 0x02080210;
 }
 
 static gboolean
-prepare_seed (Operation *op, guint32 seeded)
+resync (Operation *op)
 {
-  g_autofree char *boot = NULL;
-  g_autofree char *marker = NULL;
-  if (!g_file_get_contents ("/proc/sys/kernel/random/boot_id", &boot, NULL,
-                            &op->error))
+  // Discard the outstanding transaction before accepting a new EC reply.
+  guint8 discarded[576];
+  gsize n = 0;
+  g_clear_error (&op->error);
+  gint64 end = until (op->deadline, 60);
+  guint t = remaining (op, end);
+  if (!t)
     return FALSE;
-  if (seeded)
-    return g_file_get_contents (STATE "boot", &marker, NULL, &op->error)
-           && !strcmp (boot, marker);
+  g_usb_device_interrupt_transfer (op->usb, 0x82, discarded, 4, &n,
+                                   MIN (20, t), op->cancel, NULL);
+  t = remaining (op, end);
+  if (!t)
+    return FALSE;
+  g_usb_device_bulk_transfer (op->usb, 0x81, discarded, sizeof discarded, &n,
+                              t, op->cancel, NULL);
+  OPENSSL_cleanse (discarded, sizeof discarded);
+  return protocol (op);
+}
 
+static gboolean
+save_state (const char *path, const void *data, gsize size, GError **error)
+{
+  return g_file_set_contents_full (path, data, size,
+                                   G_FILE_SET_CONTENTS_CONSISTENT
+                                       | G_FILE_SET_CONTENTS_DURABLE,
+                                   0600, error);
+}
+
+static gboolean
+equals_file (const char *path, const void *data, gsize size)
+{
+  g_autofree char *value = NULL;
+  gsize n = 0;
+  return g_file_get_contents (path, &value, &n, NULL) && size == n
+         && !CRYPTO_memcmp (data, value, n);
+}
+
+static gboolean
+identify_reader (Operation *op)
+{
+  g_autofree char *serial = trusted_port (op->usb);
+  guint8 claim[419];
+  if (!serial || (!protocol (op) && !resync (op))
+      || command (op, 0x420, 0, NULL, 0, claim, sizeof claim, sizeof claim)
+      || claim[0] != 4 || claim[129] != 4 || claim[258] != 4)
+    return FALSE;
+  // ASCP claim contains the device key at 129 and the ephemeral key at 258.
+  g_autoptr (GChecksum) hash = g_checksum_new (G_CHECKSUM_SHA256);
+  g_checksum_update (hash, (guint8 *)serial, strlen (serial));
+  g_checksum_update (hash, claim + 129, 65);
+  const char *pin = g_checksum_get_string (hash);
+  memcpy (op->epoch, claim + 258, sizeof op->epoch);
+  if (g_file_test (STATE "reader", G_FILE_TEST_EXISTS))
+    return equals_file (STATE "reader", pin, 64);
+  return save_state (STATE "reader", pin, 64, &op->error);
+}
+
+typedef struct
+{
+  guint32 mode, flags;
+  gboolean slots;
+} Status;
+
+static gboolean
+inspect (Operation *op, Status *s)
+{
+  guint8 info[512], enc[8];
+  if (mode (op, 1u << 31, &s->mode)
+      || command (op, INFO, 3, NULL, 0, info, 36, sizeof info)
+      || word (info) != 0x20205446 || word (info + 8) != 0x9849
+      || word (info + 20) != TEMPLATE_SIZE || (word (info + 24) & 65535) != 3
+      || word (info + 32) != 4
+      || command (op, ENC_STATUS, 0, NULL, 0, enc, 8, 8) || word (enc) != 1)
+    return FALSE;
+  s->flags = word (enc + 4);
+  s->slots = (word (info + 24) >> 16) || word (info + 28);
+  return !(s->flags & ~9u);
+}
+
+static gboolean
+empty (const Status *s)
+{
+  return !s->mode && !s->slots && !(s->flags & 8);
+}
+
+static gboolean
+prepare_seed (Operation *op, gboolean seeded)
+{
   guint8 request[36] = { 4 };
+  g_autofree char *token = NULL;
   char *file = NULL;
   gsize size = 0;
   gboolean ok = FALSE;
@@ -168,7 +281,7 @@ prepare_seed (Operation *op, guint32 seeded)
   else
     {
       if (!g_error_matches (op->error, G_FILE_ERROR, G_FILE_ERROR_NOENT)
-          || !op->enrolling)
+          || seeded || !op->enrolling)
         goto done;
       g_clear_error (&op->error);
       if (RAND_priv_bytes (request + 4, 32) != 1
@@ -178,10 +291,14 @@ prepare_seed (Operation *op, guint32 seeded)
                                         0600, &op->error))
         goto done;
     }
-  ok = !command (op, SEED, 0, request, sizeof request, NULL, 0, 0)
-       && g_file_set_contents_full (STATE "boot", boot, -1,
-                                    G_FILE_SET_CONTENTS_CONSISTENT, 0600,
-                                    &op->error);
+  // A Linux reboot can leave the same FPMCU session alive.
+  token = g_compute_hmac_for_data (G_CHECKSUM_SHA256, request + 4, 32,
+                                   op->epoch, sizeof op->epoch);
+  if (seeded)
+    ok = equals_file (STATE "session", token, 64);
+  else
+    ok = !command (op, SEED, 0, request, sizeof request, NULL, 0, 0)
+         && save_state (STATE "session", token, 64, &op->error);
 done:
   OPENSSL_cleanse (request, sizeof request);
   return ok;
@@ -196,18 +313,25 @@ context (Operation *op, const guint8 *id)
   p[0] = 1;
   if (id)
     memcpy (p + 4, id, 32);
-  for (int i = 0; i < 60; i++)
+  gint64 outer = op->deadline;
+  op->deadline = until (outer, 1100);
+  gboolean ok = FALSE;
+  while (remaining (op, op->deadline))
     {
       g_usleep (25000);
       int rc = command (op, CONTEXT, 1, p, sizeof p, NULL, 0, 0);
       if (rc != BUSY)
-        return !rc;
+        {
+          ok = !rc;
+          break;
+        }
     }
-  return FALSE;
+  op->deadline = outer;
+  return ok;
 }
 
 static gboolean
-transfer_template (Operation *op, GCancellable *cancel)
+chunks (Operation *op, GCancellable *cancel)
 {
   for (guint off = 0; off < TEMPLATE_SIZE;)
     {
@@ -236,6 +360,16 @@ transfer_template (Operation *op, GCancellable *cancel)
       off += len;
     }
   return word (op->record) == 4;
+}
+
+static gboolean
+transfer_template (Operation *op, GCancellable *cancel)
+{
+  gint64 outer = op->deadline;
+  op->deadline = until (outer, 2500);
+  gboolean ok = chunks (op, cancel);
+  op->deadline = outer;
+  return ok;
 }
 
 static gboolean
@@ -268,7 +402,10 @@ event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value,
       if (g_cancellable_set_error_if_cancelled (cancel, &op->error))
         return FALSE;
       guint8 data[512] = { 0 };
+      gint64 outer = op->deadline;
+      op->deadline = outer ? MIN (outer, deadline) : deadline;
       int rc = command (op, 0x67, 0, NULL, 0, data, 1, sizeof data);
+      op->deadline = outer;
       if (rc == EMPTY)
         {
           g_usleep (40000);
@@ -375,42 +512,117 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
   return FALSE;
 }
 
+static gboolean
+owns_context (Operation *op, const Status *s)
+{
+  if (empty (s))
+    return TRUE;
+  g_autofree char *record = NULL;
+  gsize n = 0;
+  if (s->flags != 9 || (s->mode & ~(ENROLL | IMAGE | MATCH | FINGER_UP))
+      || !g_file_get_contents (STATE "active", &record, &n, NULL) || n != 97
+      || CRYPTO_memcmp (record, op->epoch, 65))
+    return FALSE;
+  // Firmware refuses a different user ID once the user flag is set.
+  guint8 check[36] = { 1 };
+  memcpy (check + 4, record + 65, 32);
+  return !command (op, CONTEXT, 1, check, sizeof check, NULL, 0, 0);
+}
+
+static gboolean
+clear_session (Operation *op, gboolean unsynced)
+{
+  Status state;
+  for (int attempt = 0; attempt < 3; attempt++)
+    {
+      if ((unsynced || attempt) && !resync (op))
+        continue;
+      if (mode (op, 0, NULL) && !resync (op))
+        continue;
+      if (context (op, NULL) && inspect (op, &state) && empty (&state))
+        {
+          if (g_unlink (STATE "active") && errno != ENOENT)
+            return FALSE;
+          return TRUE;
+        }
+    }
+  return FALSE;
+}
+
+static gboolean
+ready (Operation *op, Status *s)
+{
+  if (!identify_reader (op) || !inspect (op, s))
+    return FALSE;
+  if ((s->flags & 1) && !prepare_seed (op, TRUE))
+    return FALSE;
+  if (!owns_context (op, s))
+    return FALSE;
+  if (!empty (s) || op->opening || op->closing
+      || g_file_test (STATE "active", G_FILE_TEST_EXISTS))
+    {
+      GCancellable *cancel = op->cancel;
+      op->cancel = NULL;
+      gboolean cleared = clear_session (op, FALSE);
+      op->cancel = cancel;
+      if (!cleared
+          || g_cancellable_set_error_if_cancelled (cancel, &op->error))
+        return FALSE;
+    }
+  return TRUE;
+}
+
 static void
 worker (GTask *task, gpointer device, gpointer data, GCancellable *cancel)
 {
   Operation *op = data;
-  guint32 seeded;
-  guint8 protocol[12];
   gboolean ok = FALSE;
-  int rc = command (op, 11, 0, NULL, 0, protocol, 12, 12);
-  if (rc
-      && g_error_matches (op->error, G_USB_DEVICE_ERROR,
-                          G_USB_DEVICE_ERROR_TIMED_OUT))
+  Status state;
+  op->cancel = op->closing ? NULL : cancel;
+  op->deadline = until (0, 1600);
+  if (ready (op, &state))
     {
-      g_clear_error (&op->error);
-      rc = command (op, 11, 0, NULL, 0, protocol, 12, 12);
-    }
-  if (!rc && (word (protocol) & 8) && idle (op, &seeded)
-      && !g_cancellable_set_error_if_cancelled (cancel, &op->error)
-      && prepare_seed (op, seeded))
-    {
-      ok = context (op, op->context) && scan (task, op, cancel);
-      GError *saved = g_steal_pointer (&op->error);
-      gboolean cleared
-          = !mode (op, 0, NULL) && context (op, NULL) && idle (op, &seeded);
-      if (saved)
+      if (op->opening || op->closing)
+        ok = TRUE;
+      else if ((state.flags & 1) || prepare_seed (op, FALSE))
         {
-          g_clear_error (&op->error);
-          op->error = saved;
+          guint8 journal[97];
+          memcpy (journal, op->epoch, 65);
+          memcpy (journal + 65, op->context, 32);
+          if (save_state (STATE "active", journal, sizeof journal, &op->error))
+            {
+              op->deadline = until (0, op->enrolling ? 180000 : 35000);
+              ok = context (op, op->context) && scan (task, op, cancel);
+              GError *saved = g_steal_pointer (&op->error);
+              op->deadline = until (0, 1500);
+              op->cancel = NULL;
+              if (!clear_session (
+                      op, !ok && (!saved || saved->domain != FP_DEVICE_RETRY)))
+                {
+                  g_clear_error (&saved);
+                  g_clear_error (&op->error);
+                  op->error = fpi_device_error_new_msg (
+                      FP_DEVICE_ERROR_PROTO,
+                      "Cannot confirm fingerprint context cleanup");
+                  ok = FALSE;
+                }
+              else
+                op->error = saved;
+            }
         }
-      ok = ok && cleared;
     }
-  if (ok)
+  if (!op->closing)
+    op->cancel = cancel;
+  if (ok && !g_cancellable_is_cancelled (op->cancel))
     g_task_return_boolean (task, TRUE);
   else
-    g_task_return_error (
-        task, op->error ? g_steal_pointer (&op->error)
-                        : fpi_device_error_new (FP_DEVICE_ERROR_PROTO));
+    {
+      if (!op->error)
+        g_cancellable_set_error_if_cancelled (op->cancel, &op->error);
+      g_task_return_error (
+          task, op->error ? g_steal_pointer (&op->error)
+                          : fpi_device_error_new (FP_DEVICE_ERROR_PROTO));
+    }
 }
 
 static void
@@ -457,6 +669,7 @@ start (FpDevice *device, gboolean enrolling)
   Operation *op = g_new0 (Operation, 1);
   g_autoptr (GChecksum) hash = NULL;
   g_task_set_task_data (task, op, g_free);
+  g_task_set_check_cancellable (task, FALSE);
   op->usb = fpi_device_get_usb_device (device);
   op->enrolling = enrolling;
   if (enrolling)
@@ -497,19 +710,79 @@ verify (FpDevice *d)
   start (d, FALSE);
 }
 static void
+probe (FpDevice *device)
+{
+  g_autofree char *serial = trusted_port (fpi_device_get_usb_device (device));
+  fpi_device_probe_complete (
+      device, NULL, NULL,
+      serial ? NULL : fpi_device_error_new (FP_DEVICE_ERROR_NOT_SUPPORTED));
+}
+
+static void
+lifecycle_done (GObject *source, GAsyncResult *res, gpointer unused)
+{
+  FpDevice *device = FP_DEVICE (source);
+  Operation *op = g_task_get_task_data (G_TASK (res));
+  GError *error = NULL;
+  g_task_propagate_boolean (G_TASK (res), &error);
+  if (op->closing || error)
+    {
+      GError *release = NULL;
+      g_usb_device_release_interface (op->usb, 0, 0, &release);
+      if (error)
+        g_clear_error (&release);
+      else
+        error = release;
+    }
+  if (op->closing)
+    fpi_device_close_complete (device, error);
+  else
+    {
+      // libfprint only closes the USB handle on a completed close, not a failed open.
+      if (error)
+        g_usb_device_close (op->usb, NULL);
+      fpi_device_open_complete (device, error);
+    }
+}
+
+static void
+lifecycle (FpDevice *d, gboolean opening)
+{
+  GUsbDevice *usb = fpi_device_get_usb_device (d);
+  if (opening)
+    {
+      g_autofree char *serial = trusted_port (usb);
+      GError *error = NULL;
+      if (!serial || !g_usb_device_claim_interface (usb, 0, 0, &error))
+        {
+          g_usb_device_close (usb, NULL);
+          fpi_device_open_complete (
+              d, error ? error
+                       : fpi_device_error_new (FP_DEVICE_ERROR_NOT_SUPPORTED));
+          return;
+        }
+    }
+  g_autoptr (GTask) task
+      = g_task_new (d, opening ? fpi_device_get_cancellable (d) : NULL,
+                    lifecycle_done, NULL);
+  Operation *op = g_new0 (Operation, 1);
+  op->usb = usb;
+  op->opening = opening;
+  op->closing = !opening;
+  g_task_set_task_data (task, op, g_free);
+  g_task_run_in_thread (task, worker);
+}
+static void
 open_reader (FpDevice *d)
 {
-  GError *error = NULL;
-  g_usb_device_claim_interface (fpi_device_get_usb_device (d), 0, 0, &error);
-  fpi_device_open_complete (d, error);
+  lifecycle (d, TRUE);
 }
 static void
 close_reader (FpDevice *d)
 {
-  GError *error = NULL;
-  g_usb_device_release_interface (fpi_device_get_usb_device (d), 0, 0, &error);
-  fpi_device_close_complete (d, error);
+  lifecycle (d, FALSE);
 }
+
 static void
 fpi_tod_shared_driver_init (Fpmcu *self)
 {
@@ -527,6 +800,7 @@ fpi_tod_shared_driver_class_init (FpmcuClass *klass)
   c->scan_type = FP_SCAN_TYPE_PRESS;
   c->features = FP_DEVICE_FEATURE_VERIFY;
   c->nr_enroll_stages = STAGES;
+  c->probe = probe;
   c->open = open_reader;
   c->close = close_reader;
   c->enroll = enroll;
