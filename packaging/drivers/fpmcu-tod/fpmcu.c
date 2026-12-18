@@ -791,7 +791,8 @@ static void
 fpi_tod_shared_driver_class_init (FpmcuClass *klass)
 {
   static const FpIdEntry ids[]
-      = { { .vid = 0x18d1, .pid = 0x5403 }, { .vid = 0, .pid = 0 } };
+      = { { .vid = 0x18d1, .pid = 0x5403 }, { .vid = 0x18d1, .pid = 0x5402 },
+          { .vid = 0, .pid = 0 } };
   FpDeviceClass *c = FP_DEVICE_CLASS (klass);
   c->id = "google_fpmcu";
   c->full_name = "Google FPMCU";

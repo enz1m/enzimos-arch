@@ -22,6 +22,7 @@ typedef struct
 
 static const ReaderRoute routes[] = {
   { "Lapis", "0000:00:14.0", 7, "18d1", "5403" },
+  { "Ruby", "0000:00:14.0", 7, "18d1", "5402" },
 };
 
 static gboolean
