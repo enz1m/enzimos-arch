@@ -16,7 +16,8 @@ source=('enzim.flatpakrepo'
         'mimeapps.list'
         'enzui-mimeapps.list'
         'enzimos-mime-order'
-        'zz-enzimos-mime-order.hook')
+        'zz-enzimos-mime-order.hook'
+        '64-enzimos-cjk.conf')
 sha256sums=('17540b0694cfb206e6b4858788bdced3fbac5062a335aba9fef6f7e0eee902bd'
             '01f7d6d165b330e4ff27f7064ed09407e3fdd1195fe33bb6f03154e55da5addf'
             'af513f83e715f3f12f6957b3d2124bac63824aa2539099199ec934ceb5580c8f'
@@ -26,13 +27,14 @@ sha256sums=('17540b0694cfb206e6b4858788bdced3fbac5062a335aba9fef6f7e0eee902bd'
             'ad390d0e8a44cd852e1f2b169ebb1cbc3744f18390fba5bcd0b83b7a1fabb981'
             '3dc9a604c077961e2596d71eac00e9497ebb62e520c3f45f88757d669789df24'
             '1baafff8c5cc500ad8a89db790c2ed3a6421652302dd6edcab7d90bde36c6901'
-            'a1f89d4304a9c7748c6097fdad2e63b4d751a1eb7f502267a87be6efda4114f9')
+            'a1f89d4304a9c7748c6097fdad2e63b4d751a1eb7f502267a87be6efda4114f9'
+            'f349ce13823b3bdbb654ab69af1f388f68984eb83c8b7433ec445393d6d8b5dd')
 
 package_enzimos-desktop() {
     pkgdesc='enzimOS desktop (enzUI session, Settings, Files, Terminal, Store) as an extra session'
     depends=('enzimos-desktop-session' 'enzim-files' 'enzim-terminal' 'enzim-store'
              'enzimos-app-permissions' 'enzimos-background-apps' 'enzui-mcp-center'
-             'enzimos-phone-link' 'enzimos-host-updates' 'noto-fonts'
+             'enzimos-phone-link' 'enzimos-host-updates' 'noto-fonts' 'noto-fonts-extra'
              'flatpak' 'xdg-desktop-portal' 'polkit')
     optdepends=('enzim-flatpak-remote: optional enzim Apps Flatpak repository'
                 'enzimos-apps: Text and Task Manager'
@@ -42,7 +44,7 @@ package_enzimos-desktop() {
                 'power-profiles-daemon: power modes'
                 'cups: printers'
                 'steam-devices: Steam Input and SteamVR device permissions ([multilib])')
-    backup=('etc/xdg/mimeapps.list' 'etc/xdg/enzui-mimeapps.list')
+    backup=('etc/xdg/mimeapps.list' 'etc/xdg/enzui-mimeapps.list' 'etc/fonts/conf.d/64-enzimos-cjk.conf')
     # The apps' desktop files claim many types; without this, desktops that keep no
     # list of their own would pick the enzimOS apps by name order.
     install -Dm644 "$srcdir/mimeapps.list" "$pkgdir/etc/xdg/mimeapps.list"
@@ -51,6 +53,7 @@ package_enzimos-desktop() {
     # app in the MIME cache, so the hook lists the system's apps first.
     install -Dm755 "$srcdir/enzimos-mime-order" "$pkgdir/usr/share/libalpm/scripts/enzimos-mime-order"
     install -Dm644 "$srcdir/zz-enzimos-mime-order.hook" "$pkgdir/usr/share/libalpm/hooks/zz-enzimos-mime-order.hook"
+    install -Dm644 "$srcdir/64-enzimos-cjk.conf" "$pkgdir/etc/fonts/conf.d/64-enzimos-cjk.conf"
 }
 
 package_enzimos-apps() {

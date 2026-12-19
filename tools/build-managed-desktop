@@ -43,8 +43,8 @@ RUNTIME = (
     'python', 'python-pillow', 'sound-theme-freedesktop', 'udisks2', 'util-linux',
     'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',
     'xkeyboard-config', 'xorg-xkbcomp', 'xorg-xwayland',
-    # Default input engines and driverless scanning, so existing systems gain them on update.
-    'fcitx5-rime', 'fcitx5-hangul', 'ipp-usb', 'sane', 'sane-airscan',
+    # Default input engines, extended Noto weights and driverless scanning, so existing systems gain them on update.
+    'fcitx5-rime', 'fcitx5-hangul', 'noto-fonts-extra', 'ipp-usb', 'sane', 'sane-airscan',
 )
 
 
@@ -156,6 +156,12 @@ def build(args):
             1,
         ))
         update_receipts(root, omitted, relocated, session)
+        cjk_conf = Path(__file__).resolve().parents[1] / 'packaging/64-enzimos-cjk.conf'
+        cjk_target = root / 'etc/fonts/conf.d/64-enzimos-cjk.conf'
+        cjk_target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(cjk_conf, cjk_target)
+        cjk_target.chmod(0o644)
+        backup.append('etc/fonts/conf.d/64-enzimos-cjk.conf')
         restrict_sudoers(root)
         verify_launchers(root)
         dependencies = {*RUNTIME, *requirements(*staged(root), args.target_db)}
