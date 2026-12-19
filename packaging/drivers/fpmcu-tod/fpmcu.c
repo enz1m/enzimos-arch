@@ -93,6 +93,160 @@ remaining (Operation *op, gint64 end)
   return (us + 999) / 1000;
 }
 
+static gboolean
+sleep_cancellable (GCancellable *cancel, guint ms)
+{
+  if (!cancel)
+    {
+      g_usleep ((gulong)ms * 1000);
+      return TRUE;
+    }
+  GPollFD fd;
+  if (!g_cancellable_make_pollfd (cancel, &fd))
+    return FALSE;
+  g_poll (&fd, 1, (gint)ms);
+  g_cancellable_release_fd (cancel);
+  return !g_cancellable_is_cancelled (cancel);
+}
+
+#ifdef g_usb_device_bulk_transfer
+static gboolean
+usb_transfer (GUsbDevice *usb, gboolean interrupt, guint8 ep, guint8 *buf,
+              gsize len, gsize *actual, guint timeout, GCancellable *cancel,
+              GError **error)
+{
+  return interrupt
+             ? g_usb_device_interrupt_transfer (usb, ep, buf, len, actual,
+                                                timeout, cancel, error)
+             : g_usb_device_bulk_transfer (usb, ep, buf, len, actual, timeout,
+                                           cancel, error);
+}
+#else
+// Synchronous libgusb transfers run a GMainLoop on the shared default
+// GMainContext from the calling thread, which deadlocks if completion or
+// cancellation fires on the main thread before g_main_loop_run() starts.
+typedef struct
+{
+  gint refs;
+  GMutex lock;
+  GCond cond;
+  gboolean done;
+  gboolean interrupt;
+  gssize actual;
+  GError *error;
+  guint8 buf[576];
+} Transfer;
+
+static void
+transfer_unref (Transfer *tr)
+{
+  if (g_atomic_int_dec_and_test (&tr->refs))
+    {
+      g_clear_error (&tr->error);
+      g_cond_clear (&tr->cond);
+      g_mutex_clear (&tr->lock);
+      OPENSSL_cleanse (tr->buf, sizeof tr->buf);
+      g_free (tr);
+    }
+}
+
+static void
+transfer_done (GObject *source, GAsyncResult *res, gpointer user_data)
+{
+  Transfer *tr = user_data;
+  GUsbDevice *usb = G_USB_DEVICE (source);
+  GError *err = NULL;
+  gssize n = tr->interrupt
+                 ? g_usb_device_interrupt_transfer_finish (usb, res, &err)
+                 : g_usb_device_bulk_transfer_finish (usb, res, &err);
+  g_mutex_lock (&tr->lock);
+  tr->actual = n;
+  tr->error = err;
+  tr->done = TRUE;
+  g_cond_signal (&tr->cond);
+  g_mutex_unlock (&tr->lock);
+  transfer_unref (tr);
+}
+
+static void
+forward_cancel (GCancellable *outer, gpointer inner)
+{
+  g_cancellable_cancel (G_CANCELLABLE (inner));
+}
+
+static gboolean
+usb_transfer (GUsbDevice *usb, gboolean interrupt, guint8 ep, guint8 *buf,
+              gsize len, gsize *actual, guint timeout, GCancellable *cancel,
+              GError **error)
+{
+  if (len > sizeof ((Transfer *)0)->buf)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_ARGUMENT,
+                           "USB transfer too large");
+      return FALSE;
+    }
+  if (g_cancellable_set_error_if_cancelled (cancel, error))
+    return FALSE;
+  Transfer *tr = g_new0 (Transfer, 1);
+  tr->refs = 2;
+  tr->interrupt = interrupt;
+  g_mutex_init (&tr->lock);
+  g_cond_init (&tr->cond);
+  if (!(ep & 0x80) && len)
+    memcpy (tr->buf, buf, len);
+  g_autoptr (GCancellable) local = g_cancellable_new ();
+  gulong handler = 0;
+  if (cancel)
+    handler = g_cancellable_connect (cancel, G_CALLBACK (forward_cancel),
+                                     g_object_ref (local), g_object_unref);
+  if (interrupt)
+    g_usb_device_interrupt_transfer_async (usb, ep, tr->buf, len, timeout,
+                                           local, transfer_done, tr);
+  else
+    g_usb_device_bulk_transfer_async (usb, ep, tr->buf, len, timeout, local,
+                                      transfer_done, tr);
+  gint64 wait_end = g_get_monotonic_time ()
+                    + (gint64)(timeout + 250) * G_TIME_SPAN_MILLISECOND;
+  g_mutex_lock (&tr->lock);
+  while (!tr->done)
+    {
+      if (!g_cond_wait_until (&tr->cond, &tr->lock, wait_end))
+        break;
+    }
+  gboolean done = tr->done;
+  gssize n = tr->actual;
+  GError *err = done ? g_steal_pointer (&tr->error) : NULL;
+  if (done && (ep & 0x80) && n > 0 && (gsize)n <= len)
+    memcpy (buf, tr->buf, (gsize)n);
+  g_mutex_unlock (&tr->lock);
+  if (cancel && handler)
+    g_cancellable_disconnect (cancel, handler);
+  if (!done)
+    {
+      g_cancellable_cancel (local);
+      if (!g_cancellable_set_error_if_cancelled (cancel, error))
+        g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT,
+                             "USB transfer timed out");
+      transfer_unref (tr);
+      return FALSE;
+    }
+  transfer_unref (tr);
+  if (n < 0)
+    {
+      if (err)
+        g_propagate_error (error, err);
+      else
+        g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_FAILED,
+                             "USB transfer failed");
+      return FALSE;
+    }
+  g_clear_error (&err);
+  if (actual)
+    *actual = (gsize)n;
+  return TRUE;
+}
+#endif
+
 static int
 command (Operation *op, guint16 id, guint8 version, const void *payload,
          gsize len, void *out, gsize min, gsize max)
@@ -108,10 +262,12 @@ command (Operation *op, guint16 id, guint8 version, const void *payload,
   tx[1] = -sum (tx, len + 8);
   gint64 end = until (op->deadline, 300);
   guint timeout = remaining (op, end);
+  // Never cancel an in-flight OUT write mid-frame; a truncated multi-packet
+  // EC command stalls endpoint 1 until a USB reset.
   gboolean ok
       = timeout
-        && g_usb_device_bulk_transfer (op->usb, 1, tx, len + 8, &n, timeout,
-                                       op->cancel, &op->error);
+        && usb_transfer (op->usb, FALSE, 1, tx, len + 8, &n, timeout, NULL,
+                         &op->error);
   OPENSSL_cleanse (tx, sizeof tx);
   if (!ok || n != len + 8)
     return -1;
@@ -122,8 +278,8 @@ command (Operation *op, guint16 id, guint8 version, const void *payload,
       guint8 irq[4];
       timeout = remaining (op, end);
       if (!timeout
-          || !g_usb_device_interrupt_transfer (op->usb, 0x82, irq, 4, &n,
-                                               timeout, op->cancel, &op->error)
+          || !usb_transfer (op->usb, TRUE, 0x82, irq, 4, &n, timeout,
+                            op->cancel, &op->error)
           || n != 4)
         return -1;
       if (word (irq) & 1)
@@ -133,8 +289,8 @@ command (Operation *op, guint16 id, guint8 version, const void *payload,
     }
   timeout = remaining (op, end);
   if (!timeout
-      || !g_usb_device_bulk_transfer (op->usb, 0x81, rx, sizeof rx, &n,
-                                      timeout, op->cancel, &op->error))
+      || !usb_transfer (op->usb, FALSE, 0x81, rx, sizeof rx, &n, timeout,
+                        op->cancel, &op->error))
     return -1;
   int rc = -1;
   if (n >= 8 && rx[0] == 3 && !rx[3] && !rx[6] && !rx[7]
@@ -176,23 +332,37 @@ protocol (Operation *op)
 static gboolean
 resync (Operation *op)
 {
-  // Discard the outstanding transaction before accepting a new EC reply.
+  // Discard any outstanding transaction before accepting a new EC reply.
   guint8 discarded[576];
   gsize n = 0;
   g_clear_error (&op->error);
-  gint64 end = until (op->deadline, 60);
-  guint t = remaining (op, end);
-  if (!t)
-    return FALSE;
-  g_usb_device_interrupt_transfer (op->usb, 0x82, discarded, 4, &n,
-                                   MIN (20, t), op->cancel, NULL);
-  t = remaining (op, end);
-  if (!t)
-    return FALSE;
-  g_usb_device_bulk_transfer (op->usb, 0x81, discarded, sizeof discarded, &n,
-                              t, op->cancel, NULL);
+  gint64 end = until (op->deadline, 300);
+  for (int i = 0; i < 8; i++)
+    {
+      guint t = remaining (op, end);
+      if (!t)
+        break;
+      gboolean got_irq = usb_transfer (op->usb, TRUE, 0x82, discarded, 4, &n,
+                                       MIN (50, t), op->cancel, NULL);
+      t = remaining (op, end);
+      if (!t)
+        break;
+      gboolean got_rx = usb_transfer (op->usb, FALSE, 0x81, discarded,
+                                      sizeof discarded, &n, MIN (50, t),
+                                      op->cancel, NULL);
+      if (!got_irq && !got_rx)
+        break;
+    }
+  g_clear_error (&op->error);
   OPENSSL_cleanse (discarded, sizeof discarded);
-  return protocol (op);
+  if (protocol (op))
+    return TRUE;
+#ifndef g_usb_device_bulk_transfer
+  g_clear_error (&op->error);
+  if (remaining (op, op->deadline) && g_usb_device_reset (op->usb, NULL))
+    return protocol (op);
+#endif
+  return FALSE;
 }
 
 static gboolean
@@ -408,7 +578,11 @@ event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value,
       op->deadline = outer;
       if (rc == EMPTY)
         {
-          g_usleep (40000);
+          if (!sleep_cancellable (cancel, 40))
+            {
+              g_cancellable_set_error_if_cancelled (cancel, &op->error);
+              return FALSE;
+            }
           continue;
         }
       if (rc)
@@ -558,7 +732,7 @@ ready (Operation *op, Status *s)
     return FALSE;
   if (!owns_context (op, s))
     return FALSE;
-  if (!empty (s) || op->opening || op->closing
+  if (!empty (s) || op->opening
       || g_file_test (STATE "active", G_FILE_TEST_EXISTS))
     {
       GCancellable *cancel = op->cancel;
@@ -579,7 +753,7 @@ worker (GTask *task, gpointer device, gpointer data, GCancellable *cancel)
   gboolean ok = FALSE;
   Status state;
   op->cancel = op->closing ? NULL : cancel;
-  op->deadline = until (0, 1600);
+  op->deadline = until (0, op->closing ? 1500 : 1600);
   if (ready (op, &state))
     {
       if (op->opening || op->closing)
@@ -735,7 +909,17 @@ lifecycle_done (GObject *source, GAsyncResult *res, gpointer unused)
         error = release;
     }
   if (op->closing)
-    fpi_device_close_complete (device, error);
+    {
+      // Always complete close without error so libfprint closes the USB
+      // handle and fprintd releases the claim for future sessions.
+      if (error)
+        {
+          g_warning ("google_fpmcu: close cleanup failed: %s",
+                     error->message);
+          g_clear_error (&error);
+        }
+      fpi_device_close_complete (device, NULL);
+    }
   else
     {
       // libfprint only closes the USB handle on a completed close, not a failed open.

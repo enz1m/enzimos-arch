@@ -9,7 +9,7 @@ static gboolean mock_interrupt (GUsbDevice *, guint8, guint8 *, gsize, gsize *,
 #include "reader.h"
 #define STATE "./"
 static gboolean internal, seeded, dirty, lose_stop, hang, unrelated,
-    refuse_reset;
+    refuse_reset, no_finger, hang_secret, unresponsive;
 static guint requests, resets, seed_writes;
 static guint8 device_key = 1, epoch = 1;
 static char *
@@ -33,7 +33,7 @@ mock_interrupt (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size,
   g_assert_cmpuint (ep, ==, 0x82);
   g_assert_cmpuint (timeout, >, 0);
   g_assert_cmpuint (timeout, <=, 300);
-  if (hang)
+  if (hang || (hang_secret && cancel && (packet[2] + 256 * packet[3]) == SECRET))
     {
       g_assert_nonnull (cancel);
       GPollFD fd;
@@ -41,6 +41,13 @@ mock_interrupt (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size,
       g_poll (&fd, 1, timeout);
       g_cancellable_release_fd (cancel);
       g_cancellable_set_error_if_cancelled (cancel, error);
+      return FALSE;
+    }
+  if (unresponsive)
+    {
+      g_usleep ((gulong)MIN (timeout, 100) * 1000);
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT,
+                           "Mock USB timeout");
       return FALSE;
     }
   if (unrelated)
@@ -67,6 +74,13 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
       *actual = size;
       response_ready = FALSE;
       return TRUE;
+    }
+  if (unresponsive)
+    {
+      g_usleep ((gulong)MIN (timeout, 100) * 1000);
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT,
+                           "Mock USB timeout");
+      return FALSE;
     }
   g_assert_true (response_ready);
   g_assert_cmpuint (ep, ==, 129);
@@ -113,7 +127,7 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
       if (!arg)
         {
           resets++;
-          if (refuse_reset)
+          if (refuse_reset && dirty)
             {
               buf[2] = 4;
               break;
@@ -122,6 +136,8 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
         }
       else if (dirty && packet[12] != 2)
         buf[2] = 4;
+      else if (packet[12])
+        dirty = TRUE;
       break;
     case MODE:
       if (!arg && lose_stop)
@@ -135,6 +151,11 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
       memcpy (buf + 8, packet + 8, 4);
       break;
     case 0x67:
+      if (no_finger)
+        {
+          buf[2] = EMPTY;
+          break;
+        }
       length = 5;
       buf[8] = 5;
       scans++;
@@ -217,6 +238,7 @@ test_ownership (void)
   g_assert_cmpuint (resets, ==, 1);
   g_assert_false (dirty);
   g_assert_false (g_file_test (STATE "active", G_FILE_TEST_EXISTS));
+  offset = 0;
 }
 
 static void
@@ -359,6 +381,114 @@ test_deadlines (void)
   unrelated = FALSE;
 }
 
+typedef struct
+{
+  GMainLoop *loop;
+  gboolean ok;
+  GError *error;
+} Wait;
+
+static void
+worker_done (GObject *source, GAsyncResult *res, gpointer user_data)
+{
+  Wait *w = user_data;
+  w->ok = g_task_propagate_boolean (G_TASK (res), &w->error);
+  g_main_loop_quit (w->loop);
+}
+
+static void
+run_worker (Operation *op, guint cancel_ms, Wait *w, gint64 *elapsed)
+{
+  memset (w, 0, sizeof *w);
+  w->loop = g_main_loop_new (NULL, FALSE);
+  g_autoptr (GCancellable) cancel = g_cancellable_new ();
+  g_autoptr (GTask) task = g_task_new (NULL, cancel, worker_done, w);
+  g_task_set_task_data (task, op, NULL);
+  g_task_set_check_cancellable (task, FALSE);
+  gint64 start = g_get_monotonic_time ();
+  g_task_run_in_thread (task, worker);
+  guint tid = 0;
+  if (cancel_ms)
+    tid = g_timeout_add (cancel_ms, password_ready, cancel);
+  g_main_loop_run (w->loop);
+  if (tid && !g_cancellable_is_cancelled (cancel))
+    g_source_remove (tid);
+  *elapsed = g_get_monotonic_time () - start;
+  g_main_loop_unref (w->loop);
+}
+
+static void
+test_cancel_and_close (void)
+{
+  Wait w;
+  gint64 elapsed = 0;
+
+  // 1. Cancel during a verify that is waiting for a finger.
+  Operation op = { 0 };
+  op.context[0] = 2;
+  op.record[0] = 4;
+  offset = 0;
+  no_finger = TRUE;
+  run_worker (&op, 40, &w, &elapsed);
+  no_finger = FALSE;
+  g_assert_false (w.ok);
+  g_assert_error (w.error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
+  g_clear_error (&w.error);
+  g_assert_cmpint (elapsed, <, 500000);
+  g_assert_false (dirty);
+  g_assert_false (g_file_test (STATE "active", G_FILE_TEST_EXISTS));
+
+  // 2. Cancel during a match (while proof reads the device secret).
+  memset (&op, 0, sizeof op);
+  op.context[0] = 2;
+  op.record[0] = 4;
+  offset = 0;
+  result = EVENT_MATCH | 1;
+  hang_secret = TRUE;
+  run_worker (&op, 40, &w, &elapsed);
+  hang_secret = FALSE;
+  g_assert_false (w.ok);
+  g_assert_false (op.matched);
+  g_assert_error (w.error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
+  g_clear_error (&w.error);
+  g_assert_cmpint (elapsed, <, 500000);
+  g_assert_false (dirty);
+  g_assert_false (g_file_test (STATE "active", G_FILE_TEST_EXISTS));
+
+  // 3. Close after a failed cancel stays bounded, and the next open recovers.
+  memset (&op, 0, sizeof op);
+  op.context[0] = 2;
+  op.record[0] = 4;
+  offset = 0;
+  no_finger = TRUE;
+  refuse_reset = TRUE;
+  run_worker (&op, 40, &w, &elapsed);
+  no_finger = FALSE;
+  g_assert_false (w.ok);
+  g_assert_error (w.error, FP_DEVICE_ERROR, FP_DEVICE_ERROR_PROTO);
+  g_clear_error (&w.error);
+  g_assert_cmpint (elapsed, <, 2000000);
+  g_assert_true (dirty);
+  g_assert_true (g_file_test (STATE "active", G_FILE_TEST_EXISTS));
+
+  Operation close_op = { .closing = TRUE };
+  unresponsive = TRUE;
+  run_worker (&close_op, 0, &w, &elapsed);
+  unresponsive = FALSE;
+  g_assert_false (w.ok);
+  g_clear_error (&w.error);
+  g_assert_cmpint (elapsed, <, 2000000);
+
+  refuse_reset = FALSE;
+  Operation open_op = { .opening = TRUE };
+  run_worker (&open_op, 0, &w, &elapsed);
+  g_assert_true (w.ok);
+  g_assert_no_error (w.error);
+  g_assert_false (dirty);
+  g_assert_false (g_file_test (STATE "active", G_FILE_TEST_EXISTS));
+  offset = 0;
+}
+
 static void
 test_driver_class (void)
 {
@@ -375,6 +505,7 @@ main (void)
   test_port ();
   test_ownership ();
   test_deadlines ();
+  test_cancel_and_close ();
   g_autoptr (GTask) task = g_task_new (NULL, NULL, NULL, NULL);
   Operation op = { .enrolling = TRUE };
   result = EVENT_ENROLL | (100 << 4);
