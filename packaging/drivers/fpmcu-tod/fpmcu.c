@@ -801,6 +801,9 @@ fpi_tod_shared_driver_class_init (FpmcuClass *klass)
   c->scan_type = FP_SCAN_TYPE_PRESS;
   c->features = FP_DEVICE_FEATURE_VERIFY;
   c->nr_enroll_stages = STAGES;
+  // The capacitive FPMCU stays armed while locked; disable libfprint's
+  // synthetic overheat timer so continuous lock-screen verification works.
+  c->temp_hot_seconds = -1;
   c->probe = probe;
   c->open = open_reader;
   c->close = close_reader;

@@ -359,9 +359,19 @@ test_deadlines (void)
   unrelated = FALSE;
 }
 
+static void
+test_driver_class (void)
+{
+  FpDeviceClass *cls = g_type_class_ref (fpi_tod_shared_driver_get_type ());
+  g_assert_nonnull (cls);
+  g_assert_cmpint (cls->temp_hot_seconds, ==, -1);
+  g_type_class_unref (cls);
+}
+
 int
 main (void)
 {
+  test_driver_class ();
   test_port ();
   test_ownership ();
   test_deadlines ();
