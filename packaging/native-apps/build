@@ -56,6 +56,7 @@ case "$app" in
         build_dependencies+=(flatpak curl)
         ;;
     enzim-text)
+        features=(--features center)
         binary=enzim-text entry=Text description='enzUI text editor'
         ;;
     enzim-task-manager)
@@ -149,6 +150,29 @@ case "$app" in
         ;;
 esac
 id="dev.enzim.$entry"
+if [[ $app == enzim-files || $app == enzim-text ]]; then
+    # Export from the executable being shipped so the broker sees the live contract.
+    unit="enzui-agent-$id.service"
+    "$CARGO_TARGET_DIR/release/$binary" --export-agent-manifest > "$assembly/$id.json"
+    jq -e --arg id "$id" --arg version "$version" --arg unit "$unit" '
+        .schema == 1 and .registration.app.id == $id and .registration.app.version == $version
+        and .activation_unit == $unit and (.registration.functions | length > 0)
+    ' "$assembly/$id.json" >/dev/null
+    copy "$assembly/$id.json" "usr/share/enzui/agent-apps/$id.json" 0644
+    # Text exits without opening a document when there is no active editor.
+    cat > "$assembly/$unit" <<EOF
+[Unit]
+Description=enzUI agent worker for $id
+
+[Service]
+Type=exec
+ExecStart=$executable --agent-background
+Environment=ENZUI_APP_CREDENTIAL=%S/enzui/apps/$id.credential.json
+Environment=ENZUI_CENTER_SOCKET=%t/enzui/center.sock
+Restart=no
+EOF
+    copy "$assembly/$unit" "usr/lib/systemd/user/$unit" 0644
+fi
 if [[ $app == enzim-photos ]]; then
     copy "assets/$id-mime.xml" "usr/share/mime/packages/$id.xml" 0644
 fi
