@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+pkgname=enzimos-llama-cuda
+pkgver=0.1.2
+pkgrel=1
+pkgdesc='CUDA llama.cpp runtime for enzimOS (NVIDIA GPUs, compute capability 6.0+)'
+arch=('x86_64')
+url='https://github.com/ggml-org/llama.cpp'
+license=('MIT')
+depends=('glibc' 'libgcc_s.so' 'libstdc++.so' 'libgomp.so' 'libcrypto.so' 'libssl.so' 'zlib' 'brotli' 'zstd' 'cuda')
+makedepends=('cmake' 'ninja' 'pkgconf' 'cuda' 'binutils')
+options=('!debug' '!lto')
+_commit=78c9ca4b064e44f27c4c07f0b3bf51c90832ed9e
+source=("llama.cpp-$_commit.tar.gz::$url/archive/$_commit.tar.gz")
+sha256sums=('860593a1bb9d4211d13b66d12e3b480a3d4ec55b7e3af02caac1eee6c61bb740')
+
+build() {
+    export PATH="/opt/cuda/bin:$PATH"
+    cmake -S "$srcdir/llama.cpp-$_commit" -B "$srcdir/llama-build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX512=OFF \
+        -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON \
+        -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
+        -DGGML_CUDA=ON -DGGML_CUDA_FA_QUANTS=all \
+        -DCMAKE_CUDA_ARCHITECTURES='60;61;70;75;80;86;89;90' \
+        -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+        -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_UI=OFF \
+        -DLLAMA_USE_PREBUILT_UI=OFF
+    cmake --build "$srcdir/llama-build" --target llama-server --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+
+    local bin="$srcdir/llama-build/bin"
+    if ! LC_ALL=C objdump -d --no-show-raw-insn "$bin/libggml-cpu.so" |
+        awk '$2 == "vpmaddubsw" && /%ymm/ { avx2 = 1 }
+             $2 ~ /^vfmadd/ { fma = 1 }
+             END { exit !(avx2 && fma) }'; then
+        error 'The CPU backend is missing AVX2 or FMA kernels'
+        return 1
+    fi
+}
+
+package() {
+    local glibc
+    # The upstream release: every Arch rebuild and branch snapshot of it keeps the ABI.
+    glibc=$(pacman -Q glibc)
+    glibc=${glibc#* }
+    glibc=${glibc%-*}
+    depends+=("glibc>=${glibc%%+r*}")
+    local destination="$pkgdir/usr/lib/enzimos-inference/cuda" bin="$srcdir/llama-build/bin"
+    install -Dm755 "$bin/llama-server" "$destination/llama-server"
+    cp -a "$bin"/libggml*.so* "$bin"/libllama*.so* "$bin"/libmtmd.so* "$destination/"
+    cd "$srcdir/llama.cpp-$_commit"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/llama.cpp-LICENSE"
+    while IFS= read -r -d '' file; do
+        install -Dm644 "$file" "$pkgdir/usr/share/licenses/$pkgname/$file"
+    done < <(find vendor -type f \( -iname 'license*' -o -iname 'copying*' \) -print0)
+}
