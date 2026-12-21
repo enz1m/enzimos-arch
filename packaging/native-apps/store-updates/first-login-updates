@@ -59,10 +59,7 @@ check_system() {
     echo "System update review: $status"
     rm -f review.tmp
     case $status in
-        available)
-            systemd-run --user -M "$uid@" --collect --quiet /usr/bin/notify-send \
-                'System updates available' 'Review the downloaded updates in Settings.' || true ;;
-        up-to-date) ;;
+        available|up-to-date) ;;
         *) return 1 ;;
     esac
     touch system

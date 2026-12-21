@@ -70,7 +70,7 @@ echo '{"status":"available"}'""",
         self.assertEqual(self.attempt(COST='2'), 0)
         self.assertTrue((self.root / 'complete').exists())
         self.assertCountEqual((self.root / 'calls').read_text().splitlines(), [
-            refresh, refresh, 'notify', 'start enzimos-flatpak-update.service',
+            refresh, refresh, 'start enzimos-flatpak-update.service',
             '--user -M 1000@ start enzimos-flatpak-update-user.service'])
 
 
