@@ -38,7 +38,7 @@ ABSEIL_TEST_LIBRARIES = {
 }
 RUNTIME = (
     'accountsservice', 'bash', 'dconf', 'dnsmasq', 'enzimos-ai-broker>=0.3.0', 'enzimos-ai-onnx>=0.3.0',
-    'greetd-enzimos', 'oo7-enzimos>=0.7.3-1',
+    'enzimos-login-sharing>=1', 'greetd-enzimos', 'oo7-enzimos>=0.7.3-1',
     'grim', 'gsettings-desktop-schemas', 'hyprpicker', 'libbsd', 'libmd', 'libproxy', 'networkmanager', 'pipewire', 'plymouth', 'polkit', 'poppler',
     'python', 'python-pillow', 'sound-theme-freedesktop', 'udisks2', 'util-linux',
     'upower', 'wireplumber', 'wl-clipboard', 'xdg-desktop-portal',
