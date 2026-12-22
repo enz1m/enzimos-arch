@@ -182,6 +182,13 @@ copy "$assembly/$id.desktop" "usr/share/applications/$id.desktop" 0644
 metainfo="assets/$id.metainfo.xml"
 if [[ $app == enzim-calendar || $app == enzim-music || $app == enzim-photos || $app == enzim-reader ]]; then metainfo="packaging/flatpak/$id.metainfo.xml"; fi
 copy "$metainfo" "usr/share/metainfo/$id.metainfo.xml" 0644
+if [[ -e assets/$id.search-provider.ini ]]; then
+    copy "assets/$id.search-provider.ini" "usr/share/enzui/search-providers/$id.ini" 0644
+fi
+if [[ -e assets/$id.service ]]; then
+    sed -E "s@^Exec=/app/bin/$binary( |\$)@Exec=$executable\1@" "assets/$id.service" > "$assembly/$id.service"
+    copy "$assembly/$id.service" "usr/share/dbus-1/services/$id.service" 0644
+fi
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644
 copy LICENSE "usr/share/licenses/$app/LICENSE" 0644
 copy README.md "usr/share/doc/$app/README.md" 0644
