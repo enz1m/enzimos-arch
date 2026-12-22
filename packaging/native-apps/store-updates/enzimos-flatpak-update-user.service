@@ -4,7 +4,7 @@ ConditionPathExists=/usr/bin/flatpak
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/enzim-store/flatpak-auto-update user
+ExecStart=/usr/lib/enzim-store/flatpak-auto-update user when-due
 Nice=19
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle

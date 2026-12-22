@@ -7,9 +7,10 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/enzim-store/flatpak-auto-update system
+ExecStart=/usr/lib/enzim-store/flatpak-auto-update system when-due
 # The permission service takes its policy lock in a private runtime directory.
 RuntimeDirectory=enzimos-flatpak-update
+StateDirectory=enzim-store
 RuntimeDirectoryMode=0700
 Environment=XDG_RUNTIME_DIR=%t/enzimos-flatpak-update
 Nice=19

@@ -157,3 +157,28 @@ run system
 grep -q '"installation":"system"' "$log" || fail "system updates did not run after an account turned them on"
 echo "ok another distribution's apps update only after a choice in Store"
 
+
+# The timers call every few minutes; updates follow twice a day, and not right after sleep.
+export ENZIMOS_OS_RELEASE=$work/enzimos-release XDG_STATE_HOME=$work/state
+export ENZIMOS_SLEEP_COUNT=$work/sleeps ENZIMOS_POWER_SUPPLIES=$work/power
+state=$XDG_STATE_HOME/enzim-store/flatpak-updates
+battery() {
+    mkdir -p "$work/power/BAT0"
+    echo Battery > "$work/power/BAT0/type"; echo Discharging > "$work/power/BAT0/status"; echo "$1" > "$work/power/BAT0/capacity"
+}
+due() { sed -i "s/^[0-9]*/$(date +%s)/" "$state"; }
+echo 0 > "$work/sleeps"; battery 80
+run user when-due
+grep -q update.confirm "$log" || fail "the first timed run did not update"
+run user when-due
+[[ ! -s $log ]] || fail "updates ran again before they were due"
+due; echo 1 > "$work/sleeps"
+run user when-due
+[[ ! -s $log ]] || fail "updates started right after sleep"
+battery 20
+run user when-due
+[[ ! -s $log ]] || fail "updates started on a low battery"
+battery 80
+run user when-due
+grep -q update.confirm "$log" || fail "updates did not follow once the machine was ready"
+echo "ok timed updates run twice a day and wait after sleep and on a low battery"

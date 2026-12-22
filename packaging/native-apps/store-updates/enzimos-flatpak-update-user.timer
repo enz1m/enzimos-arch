@@ -1,11 +1,11 @@
 [Unit]
-Description=Update your Flatpak apps daily
+Description=Look for updates of your Flatpak apps
 
+# The updater itself keeps to twice a day and waits after sleep.
 [Timer]
 OnStartupSec=20min
-OnUnitActiveSec=1d
-RandomizedDelaySec=1h
-Persistent=true
+OnUnitInactiveSec=15min
+AccuracySec=2min
 
 [Install]
 WantedBy=timers.target

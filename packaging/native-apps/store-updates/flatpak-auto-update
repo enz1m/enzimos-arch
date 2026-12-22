@@ -7,12 +7,50 @@
 # Store, where the person confirms it. A running app keeps its current version
 # until it exits; Flatpak removes the old one once nothing uses it. Runtimes
 # that no app uses any more are removed afterwards.
+# With "when-due", which the timers use, it runs twice a day and leaves the
+# machine alone for the first minutes after sleep and on a low battery.
 set -eu
 scope="${1:-}"
 case "$scope" in
     system|user) ;;
-    *) echo "usage: $0 system|user" >&2; exit 2 ;;
+    *) echo "usage: $0 system|user [when-due]" >&2; exit 2 ;;
 esac
+low_battery() {
+    for supply in "${ENZIMOS_POWER_SUPPLIES:-/sys/class/power_supply}"/*; do
+        [ "$(cat "$supply/type" 2>/dev/null)" = Battery ] || continue
+        [ "$(cat "$supply/scope" 2>/dev/null)" != Device ] || continue
+        [ "$(cat "$supply/status" 2>/dev/null)" = Discharging ] || continue
+        [ "$(cat "$supply/capacity" 2>/dev/null || echo 100)" -ge 30 ] || return 0
+    done
+    return 1
+}
+# The state is the next time to look for updates, and the boot and the number
+# of sleeps at the last call.
+next=0
+state=
+remember() {
+    [ -z "$state" ] || printf '%s %s %s\n' "$next" "$boot" "$sleeps" > "$state"
+}
+if [ "${2:-}" = when-due ]; then
+    folder=${STATE_DIRECTORY:-${XDG_STATE_HOME:-$HOME/.local/state}/enzim-store}
+    mkdir -p "$folder"
+    state=$folder/flatpak-updates
+    boot=$(cat /proc/sys/kernel/random/boot_id)
+    sleeps=$(cat "${ENZIMOS_SLEEP_COUNT:-/sys/power/suspend_stats/success}" 2>/dev/null) || sleeps=0
+    slept_before=0
+    if [ -f "$state" ] && read -r saved saved_boot saved_sleeps < "$state"; then
+        case $saved in ''|*[!0-9]*) ;; *) next=$saved ;; esac
+        [ "$saved_boot" != "$boot" ] || slept_before=$saved_sleeps
+    fi
+    now=$(date +%s)
+    # A time further away than that comes from a clock that was wrong.
+    [ "$next" -le $((now + 43200)) ] || next=0
+    remember
+    [ "$now" -ge "$next" ] || exit 0
+    # A machine that is only ever awake for minutes still updates a day later.
+    if [ "$sleeps" != "$slept_before" ] && [ $((now - next)) -lt 86400 ]; then exit 0; fi
+    if low_battery; then echo "low battery: skipping"; exit 0; fi
+fi
 setting=enzim-store/automatic-updates
 # The file belongs to an account, so read it as a regular file only and never
 # wait on it: a FIFO or a final symlink there is not a setting.
@@ -175,4 +213,8 @@ if [ "$scope" = system ]; then
 else
     flatpak uninstall --user --unused --noninteractive || status=1
 fi
+# After a failure, try again sooner.
+if [ "$status" = 0 ]; then wait=43200; else wait=3600; fi
+next=$(($(date +%s) + wait))
+remember
 exit "$status"
