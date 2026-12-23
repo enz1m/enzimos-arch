@@ -34,7 +34,7 @@ package_enzimos-desktop() {
     pkgdesc='enzimOS desktop (enzUI session, Settings, Files, Terminal, Store) as an extra session'
     depends=('enzimos-desktop-session' 'enzim-files' 'enzim-terminal' 'enzim-store'
              'enzimos-app-permissions' 'enzimos-background-apps' 'enzui-mcp-center'
-             'enzimos-phone-link' 'enzimos-host-updates' 'noto-fonts' 'noto-fonts-extra'
+             'enzimos-phone-link' 'enzimos-server-link' 'enzimos-host-updates' 'noto-fonts' 'noto-fonts-extra'
              'flatpak' 'xdg-desktop-portal' 'polkit')
     optdepends=('enzim-flatpak-remote: optional enzim Apps Flatpak repository'
                 'enzimos-apps: Text and Task Manager'
