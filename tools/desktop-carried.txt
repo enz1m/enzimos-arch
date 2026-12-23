@@ -105,6 +105,7 @@ usr/share/enzimos-boot/func_shutdown.png
 usr/share/enzimos-boot/kernel-lts.png
 usr/share/enzimos-boot/kernel.png
 usr/share/enzimos-boot/menu-power.png
+usr/share/enzimos-boot/os_enzimos-installer.png
 usr/share/enzimos-boot/os_enzimos.png
 usr/share/enzimos-boot/power-background.png
 usr/share/enzimos-boot/recovery-background.png
