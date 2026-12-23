@@ -28,6 +28,8 @@ esac''',
             'gate': """echo gate >> calls
 test "$FAIL" != gate || exit 1
 echo '{"status":"available"}'""",
+            'policy': '''echo "policy $*" >> calls
+echo '{"status":"available"}\'''',
             'flock': 'test "$LOCK" = free',
         }.items():
             script = self.root / name
@@ -39,6 +41,8 @@ echo '{"status":"available"}'""",
 
         self.script = self.script.replace('/var/lib/enzimos-control/live-update-mode', 'live-update-mode')
         self.script = self.script.replace('/usr/lib/enzimos-native/enzimos-live-gate', 'gate')
+        self.script = self.script.replace('/etc/enzimos/boot-management.json', 'boot-management.json')
+        self.script = self.script.replace('/usr/lib/enzimos-native/enzimos-policy', 'policy')
 
     def attempt(self, **changes):
         env = dict(os.environ, PATH=f'{self.root}:' + os.environ['PATH'],
@@ -62,6 +66,13 @@ echo '{"status":"available"}'""",
         self.assertTrue((self.root / 'user').exists())
         self.assertFalse((self.root / 'system').exists())
         self.assertFalse((self.root / 'complete').exists())
+
+    def test_board_with_its_own_boot_slots_needs_no_live_mode(self):
+        (self.root / 'live-update-mode').unlink()
+        (self.root / 'boot-management.json').touch()
+        self.assertEqual(self.attempt(), 0)
+        self.assertIn('policy update rolling-check', (self.root / 'calls').read_text().splitlines())
+        self.assertTrue((self.root / 'complete').exists())
 
     def test_retries_only_unsuccessful_services(self):
         refresh = 'gate'

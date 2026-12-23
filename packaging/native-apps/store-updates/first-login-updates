@@ -41,9 +41,15 @@ update_apps() {
 }
 check_system() {
     [[ -e system ]] && return 0
-    # Settings switches to the live review after recovery publication and adoption.
-    until [[ -e /var/lib/enzimos-control/live-update-mode ]] && uid=$(desktop) && ready; do sleep 30; done
-    /usr/lib/enzimos-native/enzimos-live-gate check > review.tmp &
+    local review=(/usr/lib/enzimos-native/enzimos-live-gate check)
+    if [[ -e /etc/enzimos/boot-management.json ]]; then
+        # Boards that write their own boot slots never enter live update mode.
+        review=(/usr/lib/enzimos-native/enzimos-policy update rolling-check)
+    else
+        # Settings switches to the live review after recovery publication and adoption.
+        until [[ -e /var/lib/enzimos-control/live-update-mode ]] && uid=$(desktop) && ready; do sleep 30; done
+    fi
+    "${review[@]}" > review.tmp &
     local check=$!
     while kill -0 "$check" 2>/dev/null; do
         sleep 5
