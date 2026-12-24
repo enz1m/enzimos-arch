@@ -30,6 +30,8 @@ APP_OVERRIDES = {
     'usr/share/applications/qvidcap.desktop',
     'usr/share/applications/stoken-gui-small.desktop',
     'usr/share/applications/stoken-gui.desktop',
+    'usr/share/applications/vkcube.desktop',
+    'usr/share/applications/vkcubepp.desktop',
 }
 ABSEIL_TEST_LIBRARIES = {
     'libabsl_exception_safety_testing', 'libabsl_log_internal_test_helpers',
