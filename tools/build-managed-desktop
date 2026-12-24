@@ -47,6 +47,8 @@ RUNTIME = (
     'fcitx5-rime', 'fcitx5-hangul', 'noto-fonts-extra', 'ipp-usb', 'sane', 'sane-airscan',
     # Settings saves the desktop sharing password with this version's client.
     'enzimos-remote-access-runtime>=0.2.0-12',
+    # Pairing with a server in Settings, so existing systems gain it on update.
+    'enzimos-server-link',
 )
 
 
