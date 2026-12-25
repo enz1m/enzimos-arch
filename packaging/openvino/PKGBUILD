@@ -2,7 +2,7 @@
 pkgbase=enzimos-openvino
 pkgname=(enzimos-openvino enzimos-openvino-gpu enzimos-openvino-npu)
 pkgver=2026.5.0.0
-pkgrel=6
+pkgrel=7
 arch=('x86_64')
 url='https://github.com/openvinotoolkit/openvino.genai'
 license=('Apache-2.0')
@@ -27,8 +27,8 @@ sha256sums=('1c2e87919b5206625ad9d34230743ffd67cea48f0f1e1c46d8838b3a15bc6185'
             'c97e18886f1900b702e90f7e921a8dea1d4f6153b0069374e13b61b36c8f8838'
             '9e222def4513f62e4ee0fa4f91442b8147b358395265599a0dec04e759093d3a'
             '1ee33d81c67272b21bbb7146142cb1d5d7b69ab58ff30240927cc4d245503d46'
-            '13ebebb36d14d0e076cc9357196a2ea7661cfe92bc4ec97e97a3c5cbf71b9de7'
-            '914c563a8e15d2b0005b8537f806773b8f3709a24cce8357da5b5484fd5ba865')
+            '40a3bc2b9d793a7f536d35ed82ff89d9c8bae0da4b855e031f6cb722dd3ed66e'
+            '1684ae7665227da14d15154016d8d630ee86f7f4e4a879ac1061f533af72bf72')
 
 prepare() {
     local package="intel-driver-compiler-npu_${_driver}.${_build}~ubuntu24.04_amd64.deb"

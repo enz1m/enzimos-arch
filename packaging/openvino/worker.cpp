@@ -25,6 +25,14 @@
 
 int serve_onnx(pid_t parent);
 
+// The scheduler picks the cores, so bound the threads instead.
+extern const int cpu_threads = 2;
+
+namespace ov {
+// Exported by the pinned runtime, whose public headers leave it out.
+std::vector<std::vector<int>> get_proc_type_table();
+}
+
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 
@@ -49,7 +57,24 @@ static std::vector<float> audio_from_stdin() {
     return samples;
 }
 
+// The GPU plugin's task executor ignores low-power efficiency cores and reads
+// an empty table when the CPU affinity holds nothing else.
+void require_host_cores(const std::string& device) {
+    if (device != "GPU") {
+        return;
+    }
+    // Columns: all, performance, efficiency, low-power efficiency, hyper-threads.
+    const auto table = ov::get_proc_type_table();
+    if (!table.empty() && table[0][0] > 0 && table[0][1] + table[0][2] + table[0][4] == 0) {
+        throw std::runtime_error("the GPU needs a CPU core other than a low-power one");
+    }
+}
+
 static ov::AnyMap cache_properties(const std::string& device, rlim_t maximum_mib) {
+    require_host_cores(device);
+    if (device == "CPU") {
+        return {ov::inference_num_threads(cpu_threads)};
+    }
     const rlim_t maximum_blob_bytes = maximum_mib << 20;
     const auto* path = std::getenv("ENZIMOS_OPENVINO_CACHE");
     if ((device != "NPU" && device != "GPU") || !path || path[0] != '/') {

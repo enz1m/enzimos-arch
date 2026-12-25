@@ -15,6 +15,9 @@
 
 using Json = nlohmann::json;
 
+extern const int cpu_threads;
+void require_host_cores(const std::string& device);
+
 namespace {
 
 constexpr size_t max_model_bytes = 256 * 1024 * 1024;
@@ -118,6 +121,7 @@ void infer(ov::Core& core, Graph& graph, const Json& request) {
         }
         auto compiled = graph.compiled.find(device);
         if (compiled == graph.compiled.end()) {
+            require_host_cores(device);
             auto fixed = graph.model->clone();
             fixed->reshape(shapes);
             compiled = graph.compiled.emplace(device, core.compile_model(fixed, device)).first;
@@ -160,6 +164,7 @@ int serve_onnx(pid_t parent) {
     std::ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
     ov::Core core;
+    core.set_property("CPU", ov::inference_num_threads(cpu_threads));
     std::vector<Graph> graphs;
     std::string header;
     while (std::getline(std::cin, header)) {
