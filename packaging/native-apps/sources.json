@@ -1,8 +1,8 @@
 {
   "enzim-files": {
     "repo": "files",
-    "commit": "8ace857aa646defdfd0a065d6a353a927af50e77",
-    "version": "0.1.43",
+    "commit": "407dd78c421842bf180bf9293dc67ca4d458fa51",
+    "version": "0.1.44",
     "release": 1,
     "rust": "1.99.1"
   },
