@@ -6,9 +6,9 @@
     "rust": "1.99.1"
   },
   "enzimos-app-permissions": {
-    "commit": "ada3c5ae19cba89787fadb9c75348c64fc1d2bd8",
+    "commit": "17fd543ca4f19574504ec3ccc0097830734c8d11",
     "version": "0.2.0",
-    "release": 7,
+    "release": 8,
     "rust": "1.95.0"
   },
   "enzimos-background-apps": {
@@ -24,9 +24,9 @@
     "rust": "1.95.0"
   },
   "enzui-mcp-center": {
-    "commit": "04877f9a3b8a59ae2d758138e803467b7882b553",
+    "commit": "67dda7f3dab19f5c920078ecfc198f28cc9b5eb6",
     "version": "0.1.0",
-    "release": 22,
+    "release": 23,
     "rust": "1.99.1"
   },
   "enzimos-phone-link": {
