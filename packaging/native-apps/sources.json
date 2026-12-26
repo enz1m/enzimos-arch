@@ -15,8 +15,8 @@
   },
   "enzim-store": {
     "repo": "store",
-    "commit": "48a2255d72ea4e96a3c3e7196b8391dc618cef74",
-    "version": "0.1.31",
+    "commit": "f2496d33de772a0dc9e3088277a2eecd87f6a6d5",
+    "version": "0.1.32",
     "release": 1,
     "rust": "1.99.1"
   },
