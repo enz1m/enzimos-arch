@@ -141,6 +141,7 @@ verdict() {
 }
 remotes=$(flatpak remotes "--$scope" --columns=name,options)
 remotes=$(printf '%s\n' "$remotes" | awk -F'\t' '$2 !~ /(^|,)disabled(,|$)/ {print $1}')
+waiting=
 status=0
 for remote in $remotes; do
     check_metering
@@ -162,7 +163,18 @@ for remote in $remotes; do
                     echo "$app: update failed" >&2; status=1
                 fi
                 ;;
-            *) echo "$app: update needs review in Store" ;;
+            *)
+                echo "$app: update needs review in Store"
+                if [ -n "$state" ]; then
+                    commits=$(printf '%s\n' "$review" | jq -er --arg app "$app" '
+                        select(.ok and .result.status == "review-required")
+                        | .result.plan | select(.requires_consent and (.permission_additions | length > 0))
+                        | .installed.commit as $base | .operations[] | select(.ref | startswith("app/" + $app + "/"))
+                        | [.commit, $base] | select(all(.[]; test("^[a-f0-9]{64}$"))) | join(" ")' 2>/dev/null) || continue
+                    waiting="$waiting$app $commits
+"
+                fi
+                ;;
         esac
     done
     # Runtimes and extensions declare no permissions of their own.
@@ -176,6 +188,10 @@ for remote in $remotes; do
         flatpak update "--$scope" --noninteractive $runtimes || status=1
     fi
 done
+
+if [ -n "$state" ] && { [ "$status" = 0 ] || [ -n "$waiting" ]; }; then
+    printf '%s' "$waiting" > "$state.waiting.tmp" && mv -f "$state.waiting.tmp" "$state.waiting" || :
+fi
 
 # System runtimes that some account's own apps run on. Flatpak's unused check
 # only looks at the caller's per-user installation, so these are pinned while
