@@ -8,8 +8,8 @@
   },
   "enzim-terminal": {
     "repo": "terminal",
-    "commit": "e92c7273413d1b8b0e69d68d3a2f34433883d4c9",
-    "version": "0.1.27",
+    "commit": "aaca63f177d6b900fce0f066bcd588c2b9554d31",
+    "version": "0.1.28",
     "release": 1,
     "rust": "1.99.1"
   },
