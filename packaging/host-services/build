@@ -140,6 +140,12 @@ case "$service" in
             copy "target/release/$binary" "usr/bin/$binary" 0755
         done
         copy deploy/enzimos-agent-harness.service usr/lib/systemd/user/enzimos-agent-harness.service 0644
+        for unit in enzimos-assistant-prepare.service enzimos-assistant-prepare.timer; do
+            copy "deploy/$unit" "usr/lib/systemd/user/$unit" 0644
+        done
+        wants="$payload/usr/lib/systemd/user/enzimos-session.target.wants"
+        mkdir -p "$wants"
+        ln -s ../enzimos-assistant-prepare.timer "$wants/enzimos-assistant-prepare.timer"
         copy docs/PROTOCOL.md "usr/share/doc/$service/PROTOCOL.md" 0644
         ;;
     enzimos-app-permissions)
