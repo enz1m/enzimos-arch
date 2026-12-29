@@ -1,8 +1,8 @@
 {
   "enzimos-agent-harness": {
-    "commit": "557d12b2187d55a19417c1096abfc0e7c68aa0b5",
+    "commit": "a0b9008bcc50a914ae36c6af541dcfbd832fd058",
     "version": "0.2.0",
-    "release": 23,
+    "release": 24,
     "rust": "1.99.1"
   },
   "enzimos-app-permissions": {
@@ -24,9 +24,9 @@
     "rust": "1.95.0"
   },
   "enzui-mcp-center": {
-    "commit": "67dda7f3dab19f5c920078ecfc198f28cc9b5eb6",
+    "commit": "32b32734ee4552608724ae2da1ec1e7fba3125cd",
     "version": "0.1.0",
-    "release": 23,
+    "release": 24,
     "rust": "1.99.1"
   },
   "enzimos-phone-link": {
