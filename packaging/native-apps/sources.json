@@ -1,22 +1,22 @@
 {
   "enzim-files": {
     "repo": "files",
-    "commit": "37c57d1376505a4ae2cff7d9c415bd59f91ab7a0",
-    "version": "0.1.49",
+    "commit": "7e2752071fd49d5f040f327803744902528479c3",
+    "version": "0.1.50",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-terminal": {
     "repo": "terminal",
-    "commit": "aaca63f177d6b900fce0f066bcd588c2b9554d31",
-    "version": "0.1.28",
+    "commit": "8951181a5b6735df701e5f8b6b4b6fd5c9298b48",
+    "version": "0.1.29",
     "release": 1,
     "rust": "1.99.1"
   },
   "enzim-store": {
     "repo": "store",
-    "commit": "497fc3a39ca23e6343dc3a932e1eee2075a8bafa",
-    "version": "0.1.34",
+    "commit": "1778b050d7813bf1c42a5270e439b0bc7ea97bdc",
+    "version": "0.1.35",
     "release": 1,
     "rust": "1.99.1"
   },
