@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 pkgname=enzimos-icon-theme
-pkgver=0.1.3
+pkgver=0.1.4
 pkgrel=1
 pkgdesc="enzimOS icon theme 'enzim': app, folder, device and file-type icons, set as the default"
 arch=('x86_64')
@@ -9,7 +9,7 @@ license=('MIT' 'OFL-1.1')
 depends=('hicolor-icon-theme' 'adwaita-icon-theme' 'gsettings-desktop-schemas')
 makedepends=('git')
 options=('!debug')
-_commit=b8819cf824696d209d0538ef19955e695470e88f
+_commit=3513a0eb303743db37106fd63732d2fb0a65712f
 source=("$pkgname::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
 
