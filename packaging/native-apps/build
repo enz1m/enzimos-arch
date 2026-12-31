@@ -52,7 +52,7 @@ case "$app" in
         ;;
     enzim-store)
         binary=enzim-store entry=Store description='enzUI application Store'
-        dependencies+=('enzimos-app-permissions>=0.2.0-8' flatpak curl jq)
+        dependencies+=('enzimos-app-permissions>=0.2.0-9' flatpak curl jq)
         build_dependencies+=(flatpak curl)
         ;;
     enzim-text)
