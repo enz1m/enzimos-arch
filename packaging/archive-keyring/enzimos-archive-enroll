@@ -4,7 +4,8 @@ set -eu
 
 keyring=/usr/share/pacman/keyrings
 home=/etc/pacman.d/gnupg
-[ "$(head -n 1 "$home/gpg.conf")" = 'trust-model direct' ]
+# An ordinary pacman-key store gets the packaged keys from the system policy.
+[ "$(head -n 1 "$home/gpg.conf" 2>/dev/null)" = 'trust-model direct' ] || exit 0
 [ -f "$home/pubring.gpg" ] && [ -f "$home/trustdb.gpg" ] && [ ! -e "$home/pubring.kbx" ]
 install -d -m 0700 /run/enzimos
 umask 077
