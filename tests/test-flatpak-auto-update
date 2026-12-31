@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Background updates apply only signed app updates that ask for no new access,
+# Background updates apply only signed app updates, also those with new access,
 # and an account's opt-out is read without waiting on what the account put there.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,6 +23,10 @@ cat > "$work/bin/enzimos-app-permissions" <<'EOF'
 request=$(cat)
 echo "worker $request" >> "$CALLS"
 signed=true more=false current=false
+case "$request" in
+    *update.review*"${OFFLINE:-none}"*) echo '{"ok":false,"reason":"repository-unreachable"}'; exit 1 ;;
+    *update.confirm*"${BROKEN:-none}"*) echo '{"ok":true,"result":{"status":"installation-failed","reason":"out-of-space"}}'; exit ;;
+esac
 token=$(printf '%064d' 7)
 case "$request" in
     *org.example.NoToken*) token= ;;
@@ -58,11 +62,12 @@ fail() { echo "FAIL: $*"; cat "$log"; exit 1; }
 run() { : > "$log"; timeout 10 sh "$updater" "$@" > "$work/out" 2>&1 || fail "updater exited $? ($(cat "$work/out"))"; }
 
 run user
-[[ $(grep -c 'update.confirm' "$log") == 1 ]] || fail "expected exactly one confirmation"
+[[ $(grep -c 'update.confirm' "$log") == 2 ]] || fail "expected exactly two confirmations"
+grep -q 'update.confirm.*org.example.MoreAccess' "$log" || fail "an update with new access was held back"
 grep -q "update.confirm.*org.example.Signed.*\"review_token\":\"$(printf '%064d' 7)\"" "$log" ||
     fail "confirmation did not use the reviewed plan token"
 grep -qx 'org.example.Current: update needs review in Store' "$work/out" && fail "current app was held for review"
-for app in MoreAccess Unsigned NoToken NoPlan; do
+for app in Unsigned NoToken NoPlan; do
     grep -qx "org.example.$app: update needs review in Store" "$work/out" ||
         fail "$app was not held for review"
 done
@@ -70,7 +75,7 @@ grep -qx 'flatpak update --user --noninteractive runtime/org.example.Platform/x8
     fail "runtime update not applied by ref"
 ! grep -q 'parked' "$log" || fail "a disabled remote was listed"
 [[ $(grep -c '^flatpak update' "$log") == 1 ]] || fail "flatpak updated more than runtimes"
-echo "ok only reviewed updates without new access are applied"
+echo "ok only reviewed updates from signed sources are applied"
 
 for state in 1 3 0; do
     METERED=$state run user
@@ -182,3 +187,14 @@ battery 80
 run user when-due
 grep -q update.confirm "$log" || fail "updates did not follow once the machine was ready"
 echo "ok timed updates run twice a day and wait after sleep and on a low battery"
+
+# The desktop hears how many rounds in a row an app failed; a server without an
+# answer does not count, and a success clears it.
+failures() { due; timeout 10 sh "$updater" user when-due > "$work/out" 2>&1 || :; cat "$state.failed"; }
+export BROKEN=org.example.Signed
+failures > /dev/null
+[[ $(failures) == 'org.example.Signed 2 out-of-space' ]] || fail "wrong list of failures: $(cat "$state.failed")"
+[[ $(OFFLINE=org.example.Signed failures) == 'org.example.Signed 2 out-of-space' ]] || fail "an unreachable server changed the list"
+export BROKEN=
+[[ -z $(failures) ]] || fail "a success did not clear the failure"
+echo "ok apps that keep failing are listed with the reason"

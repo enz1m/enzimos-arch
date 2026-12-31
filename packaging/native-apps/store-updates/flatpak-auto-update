@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 # Updates the Flatpak apps of one installation in the background, unless the
 # connection is metered or automatic updates are turned off in Store. Each app
-# update goes through the permission service's review: one that asks for new
-# access or comes from a source that does not verify signatures is left for
-# Store, where the person confirms it. A running app keeps its current version
+# update goes through the permission service: one from a source that does not
+# verify signatures is left for Store, where the person confirms it. The desktop
+# tells each person what new access updates brought and which app fails again
+# and again, from the list this keeps. A running app keeps its current version
 # until it exits; Flatpak removes the old one once nothing uses it. Runtimes
 # that no app uses any more are removed afterwards.
 # With "when-due", which the timers use, it runs twice a day and leaves the
@@ -126,55 +127,66 @@ permissions() {
         enzimos-app-permissions
 }
 verdict() {
-    jq -r 'if .ok != true or .result.status != "review-required" then "held"
+    jq -r 'if .ok == false then "refused"
+        elif .ok != true or .result.status != "review-required" then "held"
         elif .result.plan.no_update == true then "current"
         elif .result.plan | (
             .action == "update"
             and .no_update == false
             and (.review_token | type == "string" and length > 0)
-            and .requires_consent == false
-            and .permission_additions == []
             and .remote.gpg_verify == true
             and (.operations | length) > 0
             and all(.operations[]; .remote_identity.gpg_verify == true)
         ) then "unattended" else "held" end' 2>/dev/null || echo held
 }
+# The list of failures has a line for each app: its ID, how many rounds in a row
+# it failed and the reason. A server that gives no answer is no failure of the
+# app, so the line stays as it was.
+failures=${state:+$state.failed}
+failed=
+settled=' '
+unreached=
+earlier() { [ -z "$failures" ] || [ ! -f "$failures" ] || cat "$failures"; }
+settle() { settled="$settled$1 "; }
+fail() {
+    reason=$(printf '%s\n' "$2" | jq -r '.result.reason // .reason // "unknown"' 2>/dev/null |
+        tr -cd 'a-z-') || reason=
+    echo "$1: update failed (${reason:-unknown})" >&2; status=1
+    if [ "$reason" = repository-unreachable ]; then unreached="$unreached $1 "; return; fi
+    count=$(earlier | awk -v app="$1" '$1 == app {print $2 + 0; exit}')
+    failed="$failed$1 $((${count:-0} + 1)) ${reason:-unknown}
+"
+    settle "$1"
+}
 remotes=$(flatpak remotes "--$scope" --columns=name,options)
 remotes=$(printf '%s\n' "$remotes" | awk -F'\t' '$2 !~ /(^|,)disabled(,|$)/ {print $1}')
-waiting=
 status=0
 for remote in $remotes; do
     check_metering
     if ! apps=$(flatpak remote-ls "--$scope" --updates --app --columns=application "$remote"); then
-        echo "$remote: updates could not be listed" >&2; status=1; continue
+        echo "$remote: updates could not be listed" >&2; status=1; unreached=all; continue
     fi
     for app in $apps; do
         check_metering
         review=$(permissions update.review "$app" "$remote") || true
         case "$(printf '%s\n' "$review" | verdict)" in
-            current) ;;
+            current) settle "$app" ;;
             unattended)
                 token=$(printf '%s\n' "$review" | jq -r '.result.plan.review_token')
                 check_metering
-                if permissions update.confirm "$app" "$remote" "$token" |
+                reply=$(permissions update.confirm "$app" "$remote" "$token") || true
+                if printf '%s\n' "$reply" |
                     jq -e '.ok == true and .result.status == "updated"' >/dev/null 2>&1; then
                     echo "$app: updated"
+                    settle "$app"
                 else
-                    echo "$app: update failed" >&2; status=1
+                    fail "$app" "$reply"
                 fi
                 ;;
+            refused) fail "$app" "$review" ;;
             *)
                 echo "$app: update needs review in Store"
-                if [ -n "$state" ]; then
-                    commits=$(printf '%s\n' "$review" | jq -er --arg app "$app" '
-                        select(.ok and .result.status == "review-required")
-                        | .result.plan | select(.requires_consent and (.permission_additions | length > 0))
-                        | .installed.commit as $base | .operations[] | select(.ref | startswith("app/" + $app + "/"))
-                        | [.commit, $base] | select(all(.[]; test("^[a-f0-9]{64}$"))) | join(" ")' 2>/dev/null) || continue
-                    waiting="$waiting$app $commits
-"
-                fi
-                ;;
+                settle "$app" ;;
         esac
     done
     # Runtimes and extensions declare no permissions of their own.
@@ -189,9 +201,17 @@ for remote in $remotes; do
     fi
 done
 
-if [ -n "$state" ] && { [ "$status" = 0 ] || [ -n "$waiting" ]; }; then
-    printf '%s' "$waiting" > "$state.waiting.tmp" && mv -f "$state.waiting.tmp" "$state.waiting" || :
+if [ -n "$failures" ]; then
+    {
+        printf '%s' "$failed"
+        earlier | while read -r app rest; do
+            case "$settled" in *" $app "*) continue ;; esac
+            case "$unreached" in all*|*" $app "*) printf '%s %s\n' "$app" "$rest" ;; esac
+        done
+    } > "$failures.tmp" && mv -f "$failures.tmp" "$failures" || :
 fi
+# Earlier versions listed updates here that waited for a person.
+[ -z "$state" ] || rm -f "$state.waiting"
 
 # System runtimes that some account's own apps run on. Flatpak's unused check
 # only looks at the caller's per-user installation, so these are pinned while
