@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""List ABI dependencies a target pacman repository stack no longer provides."""
+"""List ABI dependencies a target pacman repository stack no longer provides.
+
+With --exact-packages, the enzimos-os repository must also carry Arch's newest key list
+(see build-arch-keys).
+"""
 
 import argparse
 import json
@@ -26,6 +30,17 @@ def dependencies(database):
             yield fields["%NAME%"][0], fields["%VERSION%"][0], fields.get("%DEPENDS%", ())
 
 
+def key_list(repo, targets):
+    """A row when the system repository lacks Arch's newest key list."""
+    ours = {name: version for name, version, _ in dependencies(repo)}
+    arch = [version for database in targets for name, version, _ in dependencies(database)
+            if name == "archlinux-keyring"]
+    if "enzimos-keyring" not in ours or not arch or ours.get("enzimos-arch-keys") == arch[0]:
+        return []
+    return [{"package": "enzimos-arch-keys", "version": ours.get("enzimos-arch-keys", ""),
+             "dependency": f"archlinux-keyring={arch[0]}"}]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path, action="append", default=[],
@@ -48,6 +63,8 @@ def main():
             or (args.exact_packages and re.fullmatch(r"[^<>=]+=[^<>=]+", dependency))
         )
     ]
+    if args.exact_packages:
+        missing += key_list(args.repo, args.targets)
     if args.json:
         print(json.dumps(missing, indent=2))
     else:

@@ -122,6 +122,7 @@ is suspended when the graphical session locks. Existing phone pairings are kept.
 | `tools/build-desktop-package` | packages the enzUI session and optional greeter separately |
 | `tools/build-repo` | collects the component packages from the enzimOS build, signs everything, writes the repository |
 | `tools/build-os-repo` | adds the `enzimos-os` system repository that the installation media builder reads |
+| `tools/build-arch-keys` | packages Arch's newest key list for signing with our key |
 | `tools/check-sonames` | checks a distribution still provides the library versions the packages need |
 | `test/` | a local repository server and a VM script for testing on a real distribution |
 
@@ -165,6 +166,12 @@ Pass `--profile desktop` to build a smaller repository with the session,
 native apps and required services. The default `full` profile adds the
 optional AI packages. Use `tools/check-sonames` with the target
 distribution's sync databases before publishing a build.
+
+`tools/build-arch-keys OUTPUT` packages Arch's newest key list as
+`enzimos-arch-keys`, for computers that were off so long that they know no current
+Arch packager. Every `enzimos-os` snapshot must carry the version of Arch's current
+`archlinux-keyring`: `tools/check-sonames --exact-packages` and the rebuild planner
+report it otherwise. The build stops when a pinned Arch master key is missing.
 
 A daily workflow runs `tools/check-arch-testing` against the published
 `enzimos` and `enzimos-os` databases and Arch's stable, testing and staging

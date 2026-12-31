@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Package Arch's newest key list for signing with our key.
+
+    build-arch-keys [--mirror URL] OUTPUT
+
+A computer that was off for long can know none of the packagers who sign Arch packages
+today, not even the one of archlinux-keyring. It then takes the same key list from
+enzimos-arch-keys. That package is never installed; it holds Arch's files unchanged and
+carries the version of the archlinux-keyring package they come from.
+
+The list must name all five Arch master keys, and three of them must have signed the
+packager whose signature is on Arch's package.
+"""
+import argparse
+import io
+import os
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+NAME, SOURCE = 'enzimos-arch-keys', 'archlinux-keyring'
+MASTERS = (
+    '2AC0A42EFB0B5CBC7A0402ED4DC95B6D7BE9892E',
+    '3572FA2A1B067F22C58AF155F8B821B42A6FDCD7',
+    '69E6471E3AE065297529832E6BA0F5A2037F4F41',
+    '99B6618472A3B3B814185BAED7D3D823B88BDB9B',
+    'D8AFDDA07A5B6EDFA7D8CCDAD6D055F927843F1C',
+)
+MIRROR = 'https://geo.mirror.pkgbuild.com'
+KEYRINGS = 'usr/share/pacman/keyrings'
+FILES = ('archlinux.gpg', 'archlinux-trusted', 'archlinux-revoked')
+TARGET = 'usr/share/enzimos/arch-keys'
+
+
+def fetch(url):
+    with urllib.request.urlopen(url, timeout=60) as response:
+        return response.read()
+
+
+def newest(database):
+    """Version and file name of archlinux-keyring in a sync database."""
+    with tarfile.open(fileobj=io.BytesIO(database)) as archive:
+        for member in archive:
+            if member.name.endswith('/desc') and member.name.rsplit('-', 2)[0] == SOURCE:
+                fields = dict(field.split('\n', 1) for field in
+                              archive.extractfile(member).read().decode().strip().split('\n\n'))
+                return fields['%VERSION%'], fields['%FILENAME%']
+    raise SystemExit(f'Arch offers no {SOURCE}')
+
+
+def gpg(home, *args):
+    return subprocess.run(['gpg', '--homedir', str(home), '--no-options', '--batch', '--no-tty', '--no-autostart',
+                           '--no-auto-key-retrieve', '--status-fd', '1', *map(str, args)],
+                          capture_output=True, text=True, timeout=300)
+
+
+def colons(text, *kinds):
+    return [row for row in (line.split(':') for line in text.splitlines()) if row[0] in kinds]
+
+
+def verify(home, files, package, signature):
+    """Refuse a key list without the masters, or a package that they do not vouch for."""
+    home.mkdir(mode=0o700)
+    (home / 'pubring.gpg').touch()
+    if gpg(home, '--import', files / 'archlinux.gpg').returncode:
+        raise SystemExit('the Arch key list cannot be read')
+    revoked = {line.strip() for line in (files / 'archlinux-revoked').read_text().splitlines()}
+    for master in MASTERS:
+        listed = colons(gpg(home, '--with-colons', '--list-keys', master).stdout, 'pub')
+        if not listed or listed[0][1] in 'reid' or master in revoked:
+            raise SystemExit(f'the Arch key list lacks the master key {master}, or has it revoked or expired. '
+                             'Do not release; the pinned master keys need a review.')
+    checked = gpg(home, '--verify', signature, package)
+    status = [line.split()[1:] for line in checked.stdout.splitlines() if line.startswith('[GNUPG:] ')]
+    valid = [row for row in status if row[0] == 'VALIDSIG']
+    # An expired or revoked signer gives EXPKEYSIG or REVKEYSIG instead of GOODSIG.
+    if checked.returncode or len(valid) != 1 or sum(row[0] == 'GOODSIG' for row in status) != 1:
+        raise SystemExit(f"the signature of Arch's {SOURCE} package is not valid")
+    signer = valid[0][-1]
+    signed = {row[12] for row in colons(gpg(home, '--with-colons', '--check-sigs', signer).stdout, 'sig')
+              if row[1] == '!'}
+    if signer in revoked or len(signed & set(MASTERS)) < 3:
+        raise SystemExit(f'fewer than three Arch master keys vouch for the signer {signer}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--mirror', default=MIRROR)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    base = f'{args.mirror}/core/os/x86_64/'
+    version, name = newest(fetch(base + 'core.db'))
+    with tempfile.TemporaryDirectory(prefix='enzimos-arch-keys-') as temporary:
+        work = Path(temporary)
+        package = work / 'arch.pkg.tar.zst'
+        package.write_bytes(fetch(base + name))
+        (work / 'arch.sig').write_bytes(fetch(base + name + '.sig'))
+        subprocess.run(['bsdtar', '-xf', package, '-C', work, '.PKGINFO', KEYRINGS], check=True)
+        files = work / KEYRINGS
+        verify(work / 'home', files, package, work / 'arch.sig')
+        info = dict(line.split(' = ', 1) for line in (work / '.PKGINFO').read_text().splitlines() if ' = ' in line)
+        if (info['pkgname'], info['pkgver']) != (SOURCE, version):
+            raise SystemExit(f"Arch's package is {info['pkgname']} {info['pkgver']}, not {SOURCE} {version}")
+        root = work / 'root'
+        (root / TARGET).mkdir(parents=True)
+        for file in FILES:
+            shutil.copyfile(files / file, root / TARGET / file)
+        # The same Arch package gives the same bytes.
+        for path in [root, *root.rglob('*')]:
+            path.chmod(0o755 if path.is_dir() else 0o644)
+            os.utime(path, (int(info['builddate']),) * 2)
+        size = sum(path.stat().st_size for path in root.rglob('*') if path.is_file())
+        (root / '.PKGINFO').write_text(
+            f'pkgname = {NAME}\npkgbase = {NAME}\npkgver = {version}\n'
+            f"pkgdesc = Arch Linux key list for computers that know no current packager\n"
+            f"url = {info['url']}\nbuilddate = {info['builddate']}\npackager = enzimOS\nsize = {size}\n"
+            f"arch = any\nlicense = {info['license']}\n")
+        os.utime(root / '.PKGINFO', (int(info['builddate']),) * 2)
+        common = ['--uid', '0', '--gid', '0', '--uname', 'root', '--gname', 'root', '--no-xattrs']
+        subprocess.run(['bsdtar', '-czf', '.MTREE', '--format=mtree', *common, '--options=gzip:!timestamp,'
+                        '!all,use-set,type,uid,gid,mode,time,size,sha256,link', '.PKGINFO', 'usr'],
+                       cwd=root, check=True)
+        os.utime(root / '.MTREE', (int(info['builddate']),) * 2)
+        args.output.mkdir(parents=True, exist_ok=True)
+        archive = (args.output / f'{NAME}-{version}-any.pkg.tar.zst').resolve()
+        subprocess.run(['bsdtar', '-cf', archive, '--zstd', '--options', 'zstd:compression-level=19', *common,
+                        '.MTREE', '.PKGINFO', 'usr'], cwd=root, check=True)
+    print(archive)
+
+
+if __name__ == '__main__':
+    main()

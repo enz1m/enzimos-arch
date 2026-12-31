@@ -5,6 +5,7 @@
   "enzimos-ai-broker": "release-workstation",
   "enzimos-ai-gateway": "host-services",
   "enzimos-ai-onnx": "release-workstation",
+  "enzimos-arch-keys": "release-workstation",
   "enzimos-app-permissions": "host-services",
   "enzimos-background-apps": "host-services",
   "enzimos-desktop-runtime": "release-workstation",

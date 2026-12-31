@@ -50,6 +50,8 @@ def affected(repo, lower, upper=()):
 
 
 def closure(stack, missing):
+    for row in missing:  # A package that the repository should carry and does not yet.
+        stack.setdefault(row['package'], {**row, 'depends': [], 'provides': []})
     selected = {row['package'] for row in missing}
     changed = True
     while changed:
