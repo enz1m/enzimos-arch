@@ -24,9 +24,9 @@
     "rust": "1.95.0"
   },
   "enzui-mcp-center": {
-    "commit": "32b32734ee4552608724ae2da1ec1e7fba3125cd",
+    "commit": "d61749f8a9340c1f0be7216901f47353eed3dbdf",
     "version": "0.1.0",
-    "release": 25,
+    "release": 26,
     "rust": "1.99.1"
   },
   "enzimos-phone-link": {
