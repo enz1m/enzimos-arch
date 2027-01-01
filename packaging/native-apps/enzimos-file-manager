@@ -1,0 +1,9 @@
+#!/bin/bash
+# The user-manager reload sees the new Wants link but does not start it.
+for bus in /run/user/[0-9]*/bus; do
+    [[ -S $bus ]] || continue
+    uid=${bus%/bus}
+    manager=(systemctl --user --machine="${uid##*/}@.host")
+    "${manager[@]}" is-active --quiet enzimos-session.target || continue
+    "${manager[@]}" start enzimos-file-manager.service || :
+done

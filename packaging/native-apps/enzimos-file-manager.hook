@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = enzim-files
+
+[Action]
+Description = Enabling Show in Folder in running enzimOS sessions...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/enzimos-file-manager

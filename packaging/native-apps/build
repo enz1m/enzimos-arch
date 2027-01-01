@@ -193,6 +193,8 @@ for service in "$id" org.freedesktop.FileManager1; do
             copy "$assembly/$service.service" "usr/lib/enzimos-desktop/$service.service" 0644
             unit=enzimos-file-manager.service
             copy "$recipe_dir/$unit" "usr/lib/systemd/user/$unit" 0644
+            copy "$recipe_dir/enzimos-file-manager.hook" usr/share/libalpm/hooks/40-enzimos-file-manager.hook 0644
+            copy "$recipe_dir/enzimos-file-manager" usr/share/libalpm/scripts/enzimos-file-manager 0755
             wants="$payload/usr/lib/systemd/user/enzimos-session.target.wants"
             mkdir -p "$wants"
             ln -s "../$unit" "$wants/$unit"
