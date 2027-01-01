@@ -22,8 +22,8 @@
   },
   "enzim-text": {
     "repo": "text",
-    "commit": "f75f0445157938e5e96daa398e6efbee557e0a2d",
-    "version": "0.1.37",
+    "commit": "fee7836c25ea4dd891e984f3ceb81fa056c2beff",
+    "version": "0.1.38",
     "release": 1,
     "rust": "1.99.1"
   },
