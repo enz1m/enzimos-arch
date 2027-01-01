@@ -6,9 +6,9 @@
     "rust": "1.99.1"
   },
   "enzimos-app-permissions": {
-    "commit": "c2c68e08ff43a74b6bc481c69fdbce294d4f8f6e",
+    "commit": "eba8f6798aa03348b5202d061eb78b8cc2dfc9e0",
     "version": "0.2.0",
-    "release": 9,
+    "release": 10,
     "rust": "1.95.0"
   },
   "enzimos-background-apps": {
