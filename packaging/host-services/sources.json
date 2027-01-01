@@ -24,15 +24,15 @@
     "rust": "1.95.0"
   },
   "enzui-mcp-center": {
-    "commit": "d61749f8a9340c1f0be7216901f47353eed3dbdf",
+    "commit": "a75bc9e08b088e4b1df8af2b37332b9206163c50",
     "version": "0.1.0",
-    "release": 26,
+    "release": 27,
     "rust": "1.99.1"
   },
   "enzimos-phone-link": {
-    "commit": "9a2d3eff1dd31f0a1af71dc5507c4658a3b0c815",
+    "commit": "4951f9f85df738fab5a34261507c2e84e2c5cfff",
     "version": "0.1.0",
-    "release": 11,
+    "release": 12,
     "rust": "1.99.1"
   },
   "enzimos-remote-access": {
