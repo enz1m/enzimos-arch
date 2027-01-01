@@ -12,16 +12,31 @@ versions available on its target distribution.
 
 ## Use
 
+On x86_64 Arch Linux or EndeavourOS with systemd, Git, sudo and internet access,
+run the following commands. Installation performs a full system upgrade.
+
+```sh
+git clone https://github.com/enz1m/enzimos-arch
+cd enzimos-arch
+sudo ./enzimos-try install
+```
+
+Sign out and select **enzUI** at the login screen. Restart first if the kernel
+changed. Sign back into your original desktop before removing the session.
+
 A fresh install uses the signed repository at `packages.enzim.dev` and verifies
 its public key against the pinned production fingerprint. For a lab repository,
 set `ENZIMOS_REPO_URL`, `ENZIMOS_KEY_FILE` and `ENZIMOS_KEY_FINGERPRINT` to
 the matching test values. See the [VM testing guide](test/README.md).
 
+The following commands are alternatives. You can combine install options or
+run install again to add more components.
+
 ```sh
 sudo ./enzimos-try install              # desktop: session, Settings, Files, Terminal, Store
 sudo ./enzimos-try install --apps       # plus Text and Task Manager
 sudo ./enzimos-try install --ai         # plus the on-device assistant and voice typing
-sudo ./enzimos-try install --models     # plus LFM3-VL-2B (default), MiniCPM5 1B and Whisper base (about 2 GB)
+sudo ./enzimos-try install --models     # includes --ai plus LFM3-VL-2B (default), MiniCPM5 1B and Whisper base (about 2 GB)
 sudo ./enzimos-try install --flatpak-apps   # plus the enzim Apps Flatpak apps
 sudo ./enzimos-try install --greeter    # plus the enzimOS login screen (greetd), from the next boot
 sudo ./enzimos-try install --replace-flatpaks   # uninstall Flatpak copies of Files, Text, ... (data kept)
