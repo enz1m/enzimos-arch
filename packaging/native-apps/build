@@ -188,7 +188,17 @@ fi
 for service in "$id" org.freedesktop.FileManager1; do
     if [[ -e assets/$service.service ]]; then
         sed -E "s@^Exec=/app/bin/$binary( |\$)@Exec=$executable\1@" "assets/$service.service" > "$assembly/$service.service"
-        copy "$assembly/$service.service" "usr/share/dbus-1/services/$service.service" 0644
+        if [[ $service == org.freedesktop.FileManager1 ]]; then
+            # The system-wide activation path can already belong to Nautilus.
+            copy "$assembly/$service.service" "usr/lib/enzimos-desktop/$service.service" 0644
+            unit=enzimos-file-manager.service
+            copy "$recipe_dir/$unit" "usr/lib/systemd/user/$unit" 0644
+            wants="$payload/usr/lib/systemd/user/enzimos-session.target.wants"
+            mkdir -p "$wants"
+            ln -s "../$unit" "$wants/$unit"
+        else
+            copy "$assembly/$service.service" "usr/share/dbus-1/services/$service.service" 0644
+        fi
     fi
 done
 copy "assets/$id.svg" "usr/share/icons/hicolor/scalable/apps/$id.svg" 0644

@@ -1,0 +1,12 @@
+[Unit]
+Description=Use Files for Show in Folder in the enzimOS session
+PartOf=enzimos-session.target
+After=dbus.socket
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=mkdir -p %t/dbus-1/services
+ExecStart=ln -sT /usr/lib/enzimos-desktop/org.freedesktop.FileManager1.service %t/dbus-1/services/org.freedesktop.FileManager1.service
+ExecStartPost=busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig
+ExecStopPost=/bin/sh -c 'if [ "$(readlink "$1")" = /usr/lib/enzimos-desktop/org.freedesktop.FileManager1.service ]; then unlink "$1" && busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig; fi' sh %t/dbus-1/services/org.freedesktop.FileManager1.service

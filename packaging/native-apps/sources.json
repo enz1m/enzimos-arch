@@ -3,7 +3,7 @@
     "repo": "files",
     "commit": "fea111959beb867e74e6cef9d9563bdcfe65b810",
     "version": "0.1.59",
-    "release": 1,
+    "release": 2,
     "rust": "1.99.1"
   },
   "enzim-terminal": {

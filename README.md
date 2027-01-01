@@ -147,6 +147,11 @@ See the [host-service build recipes](packaging/host-services/README.md) and
 [desktop app source pins](packaging/native-apps/sources.json) for native CI.
 Verify a completed app build with `tools/fetch-build-artifacts native-apps RUN_ID OUTPUT`.
 
+Refresh the Arch file databases with `sudo pacman -Fy` with core, extra
+and multilib enabled. The add-on repository build checks every non-directory
+path against those inventories before signing the databases. To use a separate
+mirror snapshot, pass `--arch-files core.files extra.files multilib.files`.
+
 Use a build machine that matches the target distribution's package libraries.
 Build the desktop export from the public Shell checkout using its pinned
 compositor, release and export scripts. The
