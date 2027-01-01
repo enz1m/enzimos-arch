@@ -420,8 +420,14 @@ install() {
         fresh_install=1
         echo ownership-v3 > "$STATE"
     fi
+    # Until the add-on transaction starts, this journal only owns the new
+    # key and repository. Keep an existing installation intact on cancellation.
+    if (( fresh_install )); then
+        trap 'trap - INT TERM HUP; remove_repo; rm -f "$STATE"; exit 130' INT TERM HUP
+    fi
     if ! (add_repo); then
         if (( fresh_install )); then
+            trap - INT TERM HUP
             remove_repo
             rm -f "$STATE"
         fi
@@ -432,15 +438,17 @@ install() {
     say "Checking that the upgrade and ${packages[*]} can be installed together"
     if ! check_resolvable "${targets[@]}"; then
         if (( fresh_install )); then
+            trap - INT TERM HUP
             remove_repo
             rm -f "$STATE"
         fi
-        die "pacman could not prepare the upgrade and install. Check the errors above for a failed download or missing dependency. Check your connection and mirrors, then retry. No upgrade was started."
+        die "pacman could not prepare the upgrade and install. Check the errors above for a failed download or missing dependency. Check your connection and mirrors, then retry. The system upgrade was not started."
     fi
     say "Upgrading the system"
     pacman -Syu "${NOCONFIRM[@]}" || transaction_result=$?
     if (( transaction_result != 0 )); then
         if [[ $fresh_install == 1 ]]; then
+            trap - INT TERM HUP
             remove_repo
             rm -f "$STATE"
         fi
@@ -449,6 +457,7 @@ install() {
     for package in "${packages[@]}"; do
         if pacman -Qqd | grep -qx "$package"; then existing_dependencies+=("$package"); fi
     done
+    if (( fresh_install )); then trap - INT TERM HUP; fi
     # Packages brought in by the normal Arch upgrade belong to the original system.
     say "Installing ${packages[*]}"
     pacman -Qq | LC_ALL=C sort -u > "${STATE}.before"

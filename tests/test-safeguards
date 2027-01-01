@@ -184,7 +184,7 @@ pacman() { echo "pacman $*" >> "$work/pacman-calls"; [[ $1 == -Qq ]] && cat "$wo
 if ( install ) > "$work/unresolvable.log" 2>&1; then echo "FAIL: unresolvable install reported success"; exit 1; fi
 if grep -q -e -Syu -e '^pacman -S ' "$work/pacman-calls"; then echo "FAIL: changed the system after a failed check"; exit 1; fi
 [[ -e $work/repo-removed && ! -e $STATE ]] || { echo "FAIL: failed check left its repository or journal"; exit 1; }
-grep -q 'was not changed' "$work/unresolvable.log"
+grep -q 'upgrade was not started' "$work/unresolvable.log"
 )
 echo "ok unresolvable packages stop before the upgrade"
 
