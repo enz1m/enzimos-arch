@@ -44,7 +44,7 @@ sudo ENZIMOS_REPO_URL=http://10.0.2.2:18093/enzimos/x86_64 \
      ./enzimos-try install --apps
 ```
 
-Log out; choose "enzUI" in the login manager's session menu.
+Log out; choose "enzimOS" in the login manager's session menu.
 
 ## 4. Checklist
 
@@ -61,7 +61,7 @@ Log out; choose "enzUI" in the login manager's session menu.
 | Default apps in the other desktop | `gio mime inode/directory`, `text/plain`, `image/png`, `application/zip` under `XDG_CURRENT_DESKTOP=GNOME`/`KDE` name the host's apps, before and after install |
 | Flatpak updates | Store's background updates do nothing until turned on in Store; Discover/GNOME Software keep their settings |
 | Unsupported distribution | on Manjaro and CachyOS `install` stops before any change; on an outdated mirror the dependency check stops before `pacman -Syu` |
-| `sudo enzimos-try remove` | removes only installer-owned additions and its repository/key; pre-existing packages (including orphans) and the original desktop still work |
+| `sudo ./enzimos-try remove` | removes only installer-owned additions and its repository/key; pre-existing packages (including orphans) and the original desktop still work |
 
 Go back to the clean system between runs:
 

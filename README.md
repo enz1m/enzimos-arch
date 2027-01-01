@@ -21,7 +21,7 @@ cd enzimos-arch
 sudo ./enzimos-try install
 ```
 
-Sign out and select **enzUI** at the login screen. Restart first if the kernel
+Sign out and select **enzimOS** at the login screen. Restart first if the kernel
 changed. Sign back into your original desktop before removing the session.
 
 A fresh install uses the signed repository at `packages.enzim.dev` and verifies
@@ -90,7 +90,7 @@ own schedule, so a later enzimOS update could stop their system upgrades.
 EndeavourOS uses the Arch repositories and is treated like Arch.
 
 If a later `pacman -Syu` reports that an enzimOS package needs a library
-version Arch has moved past, run `sudo enzimos-try remove` (removal needs no
+version Arch has moved past, run `sudo ./enzimos-try remove` (removal needs no
 dependencies) or wait for the rebuilt packages, then upgrade again.
 
 The enzimOS apps never become another desktop's default app: `enzimos-desktop`
@@ -104,8 +104,8 @@ updates stay off until someone turns them on in Store, so the host's own
 software tools remain in charge of updates.
 
 `--greeter` replaces the login manager from the next boot. If the enzimOS login
-screen does not appear, switch to a text console (Ctrl+Alt+F3), sign in and run
-`sudo enzimos-try remove`, or `sudo systemctl disable greetd` and re-enable the
+screen does not appear, switch to a text console (Ctrl+Alt+F3), sign in, return to the clone and run
+`sudo ./enzimos-try remove`, or `sudo systemctl disable greetd` and re-enable the
 previous login manager (`sddm`, `gdm`, ...). GNOME locks the screen only under
 GDM, so GNOME sessions started from the enzimOS login screen have no screen
 lock; enzUI sessions use their own.

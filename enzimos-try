@@ -55,7 +55,7 @@ confirm() {
     [[ $reply == [yY]* ]]
 }
 
-need_root() { [[ $EUID == 0 ]] || die "run as root (sudo enzimos-try $COMMAND ...)"; }
+need_root() { [[ $EUID == 0 ]] || die "run as root (sudo ./enzimos-try $COMMAND ...)"; }
 
 as_user() { runuser -u "$TARGET_USER" -- "$@"; }
 
@@ -302,7 +302,7 @@ switch_to_greeter() {
     [[ $previous == none ]] || systemctl disable "$previous" >/dev/null
     systemctl enable greetd.service >/dev/null
     say "The enzimOS login screen starts from the next boot (was: $previous)."
-    echo "If it does not appear, press Ctrl+Alt+F3, sign in and run: sudo enzimos-try remove"
+    echo "If it does not appear, press Ctrl+Alt+F3, sign in, return to the clone and run sudo ./enzimos-try remove"
 }
 
 restore_display_manager() {
@@ -409,7 +409,7 @@ install() {
     if [[ $WITH_GREETER == 0 ]]; then
         echo "Your current login manager is kept."
     fi
-    echo "Your current desktop stays available; choose \"enzUI\" at the login screen to try enzimOS."
+    echo "Your current desktop stays available; choose \"enzimOS\" at the login screen to try enzimOS."
     confirm "Continue?" || exit 1
     local fresh_install=0
     mkdir -p "$(dirname "$STATE")"
@@ -435,7 +435,7 @@ install() {
             remove_repo
             rm -f "$STATE"
         fi
-        die "the enzimOS packages need library versions this system's repositories do not offer yet; your system was not changed"
+        die "pacman could not prepare the upgrade and install. Check the errors above for a failed download or missing dependency. Check your connection and mirrors, then retry. No upgrade was started."
     fi
     say "Upgrading the system"
     pacman -Syu "${NOCONFIRM[@]}" || transaction_result=$?
@@ -511,7 +511,7 @@ install() {
         say "The kernel was upgraded: restart before logging in to enzUI."
     fi
     (( flatpak_failed == 0 )) || die "the desktop packages are installed, but some Flatpak operations failed; rerun the installer to retry"
-    say "Done. Log out and choose \"enzUI\" at the login screen."
+    say "Done. Log out and choose \"enzimOS\" at the login screen."
 }
 
 purge_user_data() {
