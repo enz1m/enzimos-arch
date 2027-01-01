@@ -24,7 +24,29 @@ TARGET_USER=${SUDO_USER:-}
 die() { echo "enzimos-try: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 
-usage() { sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() {
+    cat <<'HELP'
+Add the enzUI session alongside your Arch desktop.
+
+  sudo ./enzimos-try install [options]   Upgrade the whole system and add the desktop
+  sudo ./enzimos-try status              Show repository, key and installed packages
+  sudo ./enzimos-try remove              Remove the add-on and keep user data
+
+Install options:
+  --apps              Add Text and Task Manager
+  --ai                Add the local assistant and voice typing services
+  --models            Include --ai and download the base models
+  --flatpak-apps      Install stable apps from the enzim Apps remote
+  --greeter           Replace the login screen on next boot (GNOME loses screen lock)
+  --replace-flatpaks  Uninstall matching Flatpak copies, keeping their data
+
+Remove option:
+  --purge-user-data   Also delete enzUI and app settings and data
+
+Use --yes with install or remove to skip confirmation prompts.
+HELP
+    exit "${1:-0}"
+}
 
 confirm() {
     [[ $ASSUME_YES == 1 ]] && return 0

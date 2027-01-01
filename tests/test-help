@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for args in '' '--help' 'install --help' 'remove --help'; do
+    output=$(./enzimos-try $args)
+    for term in install status remove --models --greeter --purge-user-data; do
+        grep -Fq -- "$term" <<<"$output"
+    done
+    ! grep -q '^REPO_NAME=' <<<"$output" || exit 1
+done
