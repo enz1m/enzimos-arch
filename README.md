@@ -218,6 +218,10 @@ tests/test-generic-mimeapps
 tests/test-check-arch-testing
 ```
 
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
+
 ## License
 
 MIT
