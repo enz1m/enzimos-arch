@@ -377,7 +377,7 @@ duplicate_flatpaks() {
 }
 
 install() {
-    need_root; preflight; check_desktop_lists
+    need_root; check_desktop_lists
     local packages=(enzimos-desktop)
     [[ $WITH_APPS == 1 ]] && packages+=(enzimos-apps)
     [[ $WITH_AI == 1 ]] && packages+=(enzimos-ai)
@@ -740,6 +740,7 @@ main() {
     [[ $ASSUME_YES == 1 ]] && NOCONFIRM=(--noconfirm)
     if [[ $COMMAND == install || $COMMAND == remove ]]; then
         need_root
+        if [[ $COMMAND == install ]]; then preflight; fi
         exec 9>/run/lock/enzimos-try.lock
         flock -n 9 || die "another enzimos-try operation is running"
     fi
