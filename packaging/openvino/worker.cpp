@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -87,6 +88,22 @@ static ov::AnyMap cache_properties(const std::string& device, rlim_t maximum_mib
     return {ov::cache_dir(path)};
 }
 
+static ov::AnyMap text_properties(const std::filesystem::path& model, const std::string& device,
+                                  size_t context) {
+    auto properties = cache_properties(device, 3072);
+    if (device == "NPU") {
+        properties["MAX_PROMPT_LEN"] = static_cast<int>(context);
+        properties["MIN_RESPONSE_LEN"] = 256;
+        // Limit padding and compiler memory for the hybrid convolution/attention model.
+        std::ifstream config(model / "config.json");
+        if (config && Json::parse(config).value("model_type", "") == "lfm3_vl") {
+            properties["PREFILL_HINT"] = std::string("DYNAMIC");
+            properties["NPUW_LLM_PREFILL_CHUNK_SIZE"] = uint64_t{64};
+        }
+    }
+    return properties;
+}
+
 static Json transcribe(const std::filesystem::path& model, const std::string& device) {
     const auto samples = audio_from_stdin();
     const auto started = Clock::now();
@@ -114,11 +131,7 @@ static Json generate(const std::filesystem::path& model, const std::string& devi
     }
     prompt.resize(static_cast<size_t>(count));
     const auto started = Clock::now();
-    auto properties = cache_properties(device, 3072);
-    if (device == "NPU") {
-        properties["MAX_PROMPT_LEN"] = 1024;
-        properties["MIN_RESPONSE_LEN"] = 256;
-    }
+    auto properties = text_properties(model, device, 1024);
     Pipeline pipeline(model, device, properties);
     const auto load_ms = elapsed_ms(started);
     auto config = pipeline.get_generation_config();
@@ -194,11 +207,7 @@ static std::vector<ov::Tensor> prepare_messages(Json& messages) {
 
 static int serve(const std::filesystem::path& model, const std::string& device,
                  const std::string& socket, size_t context) {
-    auto properties = cache_properties(device, 3072);
-    if (device == "NPU") {
-        properties["MAX_PROMPT_LEN"] = static_cast<int>(context);
-        properties["MIN_RESPONSE_LEN"] = 256;
-    }
+    auto properties = text_properties(model, device, context);
     ov::genai::VLMPipeline pipeline(model, device, properties);
     auto tokenizer = pipeline.get_tokenizer();
     httplib::Server server;
@@ -247,6 +256,17 @@ static int serve(const std::filesystem::path& model, const std::string& device,
             }
             if (body.contains("top_k")) {
                 config.top_k = body.at("top_k").template get<size_t>();
+            }
+            if (body.contains("repetition_penalty")) {
+                config.repetition_penalty = body.at("repetition_penalty").template get<float>();
+            }
+            if (body.contains("seed")) {
+                config.rng_seed = body.at("seed").template get<size_t>();
+            }
+            if (body.contains("stop_token_ids")) {
+                for (const auto& token : body.at("stop_token_ids")) {
+                    config.stop_token_ids.insert(token.template get<int64_t>());
+                }
             }
             if (body.value("stream", false)) {
                 response.set_header("Cache-Control", "no-store");

@@ -2,7 +2,7 @@
 pkgbase=enzimos-openvino
 pkgname=(enzimos-openvino enzimos-openvino-gpu enzimos-openvino-npu)
 pkgver=2026.5.0.0
-pkgrel=7
+pkgrel=8
 arch=('x86_64')
 url='https://github.com/openvinotoolkit/openvino.genai'
 license=('Apache-2.0')
@@ -27,7 +27,7 @@ sha256sums=('1c2e87919b5206625ad9d34230743ffd67cea48f0f1e1c46d8838b3a15bc6185'
             'c97e18886f1900b702e90f7e921a8dea1d4f6153b0069374e13b61b36c8f8838'
             '9e222def4513f62e4ee0fa4f91442b8147b358395265599a0dec04e759093d3a'
             '1ee33d81c67272b21bbb7146142cb1d5d7b69ab58ff30240927cc4d245503d46'
-            '40a3bc2b9d793a7f536d35ed82ff89d9c8bae0da4b855e031f6cb722dd3ed66e'
+            '32b79890703f1b336a5329262d50d1a3ed1c8dc90897aabebab33499c5d4c18d'
             '1684ae7665227da14d15154016d8d630ee86f7f4e4a879ac1061f533af72bf72')
 
 prepare() {
