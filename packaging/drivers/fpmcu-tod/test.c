@@ -24,7 +24,9 @@ static guint8 packet[528];
 static guint offset;
 static gboolean corrupt, wrong_secret, response_ready;
 static guint32 result;
-static guint partial, scans;
+static guint partial, scans, lifts;
+static gboolean lifting, has_slot, refuse_bind, refuse_large;
+static guint legacy_chunks;
 static gboolean
 mock_interrupt (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size,
                 gsize *actual, guint timeout, GCancellable *cancel,
@@ -82,6 +84,8 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
                            "Mock USB timeout");
       return FALSE;
     }
+  if (!error)
+    return FALSE;
   g_assert_true (response_ready);
   g_assert_cmpuint (ep, ==, 129);
   memset (buf, 0, size);
@@ -109,7 +113,7 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
       {
         guint32 info[9]
             = { 0x20205446, 9, 0x9849, 1, 6, TEMPLATE_SIZE, 3, 0, 4 };
-        if (dirty)
+        if (has_slot)
           info[6] |= 1 << 16;
         length = sizeof info;
         memcpy (buf + 8, info, length);
@@ -132,7 +136,13 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
               buf[2] = 4;
               break;
             }
-          dirty = FALSE;
+          offset = 0;
+          dirty = has_slot = FALSE;
+        }
+      else if (refuse_bind)
+        {
+          refuse_bind = FALSE;
+          buf[2] = 4;
         }
       else if (dirty && packet[12] != 2)
         buf[2] = 4;
@@ -140,6 +150,7 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
         dirty = TRUE;
       break;
     case MODE:
+      lifting = arg == FINGER_UP;
       if (!arg && lose_stop)
         {
           lose_stop = FALSE;
@@ -158,12 +169,20 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
         }
       length = 5;
       buf[8] = 5;
-      scans++;
       guint32 event = result;
-      if (partial)
+      if (lifting)
         {
-          partial--;
-          event = EVENT_MATCH | 4;
+          lifts++;
+          event = EVENT_UP;
+        }
+      else
+        {
+          scans++;
+          if (partial)
+            {
+              partial--;
+              event = EVENT_MATCH | (partial == 1 ? 2 : 4);
+            }
         }
       memcpy (buf + 9, &event, 4);
       break;
@@ -175,6 +194,15 @@ mock_bulk (GUsbDevice *usb, guint8 ep, guint8 *buf, gsize size, gsize *actual,
       offset += length;
       break;
     case TEMPLATE:
+      if (refuse_large && arg && word (packet + 12) == UPLOAD_CHUNK)
+        {
+          refuse_large = FALSE;
+          buf[2] = 4;
+          break;
+        }
+      if (word (packet + 12) == LEGACY_CHUNK)
+        legacy_chunks++;
+      has_slot = TRUE;
       g_assert_cmpuint (arg, ==, offset);
       offset += word (packet + 12) & 0x7fffffff;
       g_assert_cmpuint (word (packet + 12) >> 31, ==, offset == TEMPLATE_SIZE);
@@ -208,7 +236,9 @@ test_ownership (void)
   g_assert_true (prepare_seed (&op, FALSE));
   g_assert_cmpuint (seed_writes, ==, 1);
   seeded = TRUE;
+  op.opening = TRUE;
   g_assert_true (ready (&op, &state));
+  op.opening = FALSE;
   g_assert_cmpuint (seed_writes, ==, 1);
   device_key++;
   g_assert_false (ready (&op, &state));
@@ -512,12 +542,32 @@ main (void)
   g_assert_true (scan (task, &op, NULL));
   g_assert_cmpuint (offset, ==, TEMPLATE_SIZE);
   op.enrolling = FALSE;
-  offset = 0;
+  op.context[0] = 2;
+  no_finger = TRUE;
+  for (int failure = 0; failure < 3; failure++)
+    {
+      dirty = has_slot = FALSE;
+      offset = resets = legacy_chunks = 0;
+      refuse_bind = failure == 1;
+      refuse_large = failure == 2;
+      g_assert_true (prepare_verify (&op, NULL));
+      g_assert_cmpuint (resets, ==, failure ? 1 : 0);
+      g_assert_cmpuint (legacy_chunks, ==, failure ? 179 : 0);
+      g_assert_cmpuint (offset, ==, TEMPLATE_SIZE);
+    }
+  op.context[0] = 0;
   result = EVENT_MATCH | 1;
+  guint32 event_word;
+  g_assert_false (event (&op, NULL, EVENT_UP, &event_word, 4));
+  g_assert_error (op.error, FP_DEVICE_RETRY, FP_DEVICE_RETRY_CENTER_FINGER);
+  g_clear_error (&op.error);
+  no_finger = FALSE;
+  lifts = 0;
   partial = 2;
   scans = 0;
   g_assert_true (scan (task, &op, NULL));
   g_assert_true (op.matched);
+  g_assert_cmpuint (lifts, ==, 2);
   g_assert_cmpuint (scans, ==, 3);
   g_assert_cmpuint (offset, ==, TEMPLATE_SIZE);
   wrong_secret = TRUE;

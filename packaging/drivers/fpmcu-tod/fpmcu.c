@@ -10,7 +10,8 @@
 #define STATE "/var/lib/fprint-fpmcu/"
 #endif
 #define TEMPLATE_SIZE 86080
-#define CHUNK 480
+#define UPLOAD_CHUNK (528 - 8 - 8)
+#define LEGACY_CHUNK 480
 #define STAGES 10
 #define BUSY 16
 #define EMPTY 9
@@ -26,6 +27,7 @@
 #define ENROLL 16
 #define IMAGE 32
 #define MATCH 64
+#define EVENT_DOWN (1u << 29)
 #define EVENT_UP (1u << 30)
 #define EVENT_ENROLL (1u << 27)
 #define EVENT_MATCH (1u << 28)
@@ -44,7 +46,7 @@ typedef struct
 {
   GUsbDevice *usb;
   FpPrint *print;
-  gboolean enrolling, matched, finished;
+  gboolean enrolling, matched, reported, finished;
   guint8 context[32], record[TEMPLATE_SIZE + 32];
   GCancellable *cancel;
   gint64 deadline;
@@ -501,14 +503,32 @@ context (Operation *op, const guint8 *id)
 }
 
 static gboolean
-chunks (Operation *op, GCancellable *cancel)
+bind_empty_context (Operation *op)
+{
+  // ready() verified an idle, empty reader. Reset if an old event remains.
+  guint8 data[512];
+  int rc = command (op, 0x67, 0, NULL, 0, data, 1, sizeof data);
+  if (rc != EMPTY)
+    return FALSE;
+
+  // FP_CONTEXT_GET_RESULT binds the user when no user is set.
+  guint8 request[36] = { 1 };
+  memcpy (request + 4, op->context, 32);
+  Status state;
+  return !command (op, CONTEXT, 1, request, sizeof request, NULL, 0, 0)
+         && inspect (op, &state) && state.flags == 9 && !state.mode
+         && !state.slots;
+}
+
+static gboolean
+chunks (Operation *op, GCancellable *cancel, guint chunk)
 {
   for (guint off = 0; off < TEMPLATE_SIZE;)
     {
       if (g_cancellable_set_error_if_cancelled (cancel, &op->error))
         return FALSE;
-      guint len = MIN (CHUNK, TEMPLATE_SIZE - off);
-      guint32 buf[2 + CHUNK / 4];
+      guint len = MIN (chunk, TEMPLATE_SIZE - off);
+      guint32 buf[2 + UPLOAD_CHUNK / 4];
       if (op->enrolling)
         {
           // The high nibble selects slot zero. Index zero would request an
@@ -533,13 +553,26 @@ chunks (Operation *op, GCancellable *cancel)
 }
 
 static gboolean
-transfer_template (Operation *op, GCancellable *cancel)
+transfer_template (Operation *op, GCancellable *cancel, guint chunk)
 {
   gint64 outer = op->deadline;
   op->deadline = until (outer, 2500);
-  gboolean ok = chunks (op, cancel);
+  gboolean ok = chunks (op, cancel, chunk);
   op->deadline = outer;
   return ok;
+}
+
+static gboolean
+prepare_verify (Operation *op, GCancellable *cancel)
+{
+  if (bind_empty_context (op) && transfer_template (op, cancel, UPLOAD_CHUNK))
+    return TRUE;
+
+  // A refused upload may have filled part of the slot. Restart before matching.
+  if (g_cancellable_is_cancelled (cancel) || !resync (op))
+    return FALSE;
+  return context (op, op->context)
+         && transfer_template (op, cancel, LEGACY_CHUNK);
 }
 
 static gboolean
@@ -563,10 +596,10 @@ proof (Operation *op)
 
 static gboolean
 event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value,
-       gboolean partial)
+       guint retry)
 {
-  gint64 deadline = g_get_monotonic_time ()
-                    + (partial ? 1500 : 32000) * G_TIME_SPAN_MILLISECOND;
+  gint64 deadline = until (op->deadline, 32000);
+  gint64 guidance = until (deadline, 1500);
   while (g_get_monotonic_time () < deadline)
     {
       if (g_cancellable_set_error_if_cancelled (cancel, &op->error))
@@ -578,6 +611,13 @@ event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value,
       op->deadline = outer;
       if (rc == EMPTY)
         {
+          if (retry && g_get_monotonic_time () >= guidance)
+            {
+              op->error = fpi_device_retry_new (retry == 4
+                                                    ? FP_DEVICE_RETRY_CENTER_FINGER
+                                                    : FP_DEVICE_RETRY_GENERAL);
+              return FALSE;
+            }
           if (!sleep_cancellable (cancel, 40))
             {
               g_cancellable_set_error_if_cancelled (cancel, &op->error);
@@ -592,12 +632,13 @@ event (Operation *op, GCancellable *cancel, guint32 mask, guint32 *value,
           // A fingerprint event consists of the MKBP type and one
           // little-endian word.
           *value = word (data + 1);
+          // A new capture must finish before the previous touch can time out.
+          if (mask == EVENT_MATCH && (*value & EVENT_DOWN))
+            retry = 0;
           if (*value & mask)
             return TRUE;
         }
     }
-  if (partial)
-    op->error = fpi_device_retry_new (FP_DEVICE_RETRY_CENTER_FINGER);
   return FALSE;
 }
 
@@ -631,17 +672,20 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
   guint32 e;
   if (!op->enrolling)
     {
-      if (!transfer_template (op, cancel))
-        return FALSE;
-      // Only a partial capture may be retried without consuming a PAM attempt.
+      // A definitive mismatch must reach PAM before any further scan.
+      guint retry = 0;
       for (int attempt = 0;; attempt++)
         {
           if (g_cancellable_set_error_if_cancelled (cancel, &op->error)
               || mode (op, MATCH, NULL)
-              || !event (op, cancel, EVENT_MATCH, &e, attempt != 0))
+              || !event (op, cancel, EVENT_MATCH, &e, retry))
             return FALSE;
-          if ((e & 15) != 4 || attempt == 2)
+          retry = e & 15;
+          if ((retry != 2 && retry != 4) || attempt == 2)
             break;
+          if (mode (op, FINGER_UP, NULL)
+              || !event (op, cancel, EVENT_UP, &e, retry))
+            return FALSE;
         }
       if (!(e & 15))
         return TRUE;
@@ -661,13 +705,14 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
   for (int i = 0; i < 60; i++)
     {
       if (mode (op, ENROLL | IMAGE, NULL)
-          || !event (op, cancel, EVENT_ENROLL, &e, FALSE))
+          || !event (op, cancel, EVENT_ENROLL, &e, 0))
         return FALSE;
       int percent = (e >> 4) & 255;
       if ((e & 15) > 3 || percent > 100)
         return FALSE;
       if (percent == 100)
-        return !(e & 15) && transfer_template (op, cancel) && proof (op);
+        return !(e & 15) && transfer_template (op, cancel, LEGACY_CHUNK)
+               && proof (op);
       if (mode (op, ENROLL | FINGER_UP, NULL))
         return FALSE;
       // fprintd counts progress signals, even when the reported stage repeats.
@@ -680,7 +725,7 @@ scan (GTask *task, Operation *op, GCancellable *cancel)
       Progress *p = g_new0 (Progress, 1);
       *p = (Progress){ g_object_ref (task), stage, quality };
       g_main_context_invoke (g_task_get_context (task), progress, p);
-      if (!event (op, cancel, EVENT_UP, &e, FALSE))
+      if (!event (op, cancel, EVENT_UP, &e, 0))
         return FALSE;
     }
   return FALSE;
@@ -732,8 +777,7 @@ ready (Operation *op, Status *s)
     return FALSE;
   if (!owns_context (op, s))
     return FALSE;
-  if (!empty (s) || op->opening
-      || g_file_test (STATE "active", G_FILE_TEST_EXISTS))
+  if (!empty (s) || g_file_test (STATE "active", G_FILE_TEST_EXISTS))
     {
       GCancellable *cancel = op->cancel;
       op->cancel = NULL;
@@ -744,6 +788,21 @@ ready (Operation *op, Status *s)
         return FALSE;
     }
   return TRUE;
+}
+
+static gboolean
+report_match (gpointer data)
+{
+  GTask *task = data;
+  Operation *op = g_task_get_task_data (task);
+  if (!op->finished
+      && !g_cancellable_is_cancelled (g_task_get_cancellable (task)))
+    {
+      op->reported = TRUE;
+      fpi_device_verify_report (g_task_get_source_object (task),
+                                FPI_MATCH_SUCCESS, NULL, NULL);
+    }
+  return G_SOURCE_REMOVE;
 }
 
 static void
@@ -766,7 +825,16 @@ worker (GTask *task, gpointer device, gpointer data, GCancellable *cancel)
           if (save_state (STATE "active", journal, sizeof journal, &op->error))
             {
               op->deadline = until (0, op->enrolling ? 180000 : 35000);
-              ok = context (op, op->context) && scan (task, op, cancel);
+              ok = op->enrolling ? context (op, op->context)
+                                 : prepare_verify (op, cancel);
+              if (ok)
+                ok = scan (task, op, cancel);
+              if (ok && op->matched)
+                {
+                  // PAM disconnects on success, but the claim must outlive cleanup.
+                  g_autoptr (GSource) source = g_idle_source_new ();
+                  g_task_attach_source (task, source, report_match);
+                }
               GError *saved = g_steal_pointer (&op->error);
               op->deadline = until (0, 1500);
               op->cancel = NULL;
@@ -805,8 +873,20 @@ complete (GObject *source, GAsyncResult *res, gpointer unused)
   FpDevice *device = FP_DEVICE (source);
   Operation *op = g_task_get_task_data (G_TASK (res));
   GError *error = NULL;
+  gboolean ok = g_task_propagate_boolean (G_TASK (res), &error);
+  if (op->matched && !op->reported)
+    report_match (G_TASK (res));
   op->finished = TRUE;
-  if (!g_task_propagate_boolean (G_TASK (res), &error))
+  if (op->reported)
+    {
+      if (error && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+        g_warning ("google_fpmcu: post-match cleanup failed");
+      g_clear_error (&error);
+      fpi_device_verify_complete (device, NULL);
+      return;
+    }
+  if (!ok || g_cancellable_set_error_if_cancelled (
+                 g_task_get_cancellable (G_TASK (res)), &error))
     {
       if (!op->enrolling && error->domain == FP_DEVICE_RETRY)
         {
@@ -828,9 +908,7 @@ complete (GObject *source, GAsyncResult *res, gpointer unused)
     }
   else
     {
-      fpi_device_verify_report (
-          device, op->matched ? FPI_MATCH_SUCCESS : FPI_MATCH_FAIL, NULL,
-          NULL);
+      fpi_device_verify_report (device, FPI_MATCH_FAIL, NULL, NULL);
       fpi_device_verify_complete (device, NULL);
     }
 }
